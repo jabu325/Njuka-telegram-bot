@@ -11,4 +11,11 @@ class Deck:
         random.shuffle(self.cards)
 
     def deal(self, num_players=2, cards_each=7):
-        return [self.cards[i*cards_each:(i+1)*cards_each] for i in range(num_players)]
+        dealt_hands = []
+        for _ in range(num_players):
+            hand = []
+            for _ in range(cards_each):
+                if self.cards:
+                    hand.append(self.cards.pop())
+            dealt_hands.append(hand)
+        return dealt_hands
