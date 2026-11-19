@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-felt: #14352c;
+  --color-felt-deep: #0c241e;
+  --color-cream: #f3ead7;
+  --color-cream-deep: #e4d5b8;
+  --color-ink: #1a1612;
+  --color-brass: #c6a15b;
+  --color-brass-deep: #8c6a32;
+  --color-suit: #9d1c2a;
+  --color-muted: #cbbfa6;
+  --font-display: "Fraunces", "Iowan Old Style", Palatino, serif;
+  --font-sans: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  --radius-card: 0.9rem;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-felt-deep);
+    color: var(--color-cream);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  h1, h2 {
+    text-wrap: balance;
+    font-family: var(--font-display);
+  }
+}
+
+.felt {
+  background:
+    radial-gradient(ellipse at center, color-mix(in oklab, var(--color-felt) 92%, white) 0%, var(--color-felt) 58%, var(--color-felt-deep) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift {
+    transition: none;
+  }
+}

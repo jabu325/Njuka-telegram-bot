@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Njuka",
+      "hasCanvas": false,
+      "bodyTextLen": 159,
+      "bodyTextHash": "6a0fdbafcc89f769e5425627d88b0ae91bf315e0b2ab18681511262707524167",
+      "bodyTextPrefix": "TWO PLAYERS Njuka Four cards. One pair, and two ranks that sit n",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Njuka",
+      "hasCanvas": false,
+      "bodyTextLen": 159,
+      "bodyTextHash": "6a0fdbafcc89f769e5425627d88b0ae91bf315e0b2ab18681511262707524167",
+      "bodyTextPrefix": "TWO PLAYERS Njuka Four cards. One pair, and two ranks that sit n",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": false,
+  "baselineReasons": []
+}

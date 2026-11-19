@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Njuka</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --felt: #14352c;
+        --deep: #0c241e;
+        --cream: #f3ead7;
+        --ink: #1a1612;
+        --brass: #c6a15b;
+        --suit: #9d1c2a;
+        --muted: #cbbfa6;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--deep);
+        color: var(--cream);
+        font: 16px/1.5 "Segoe UI", sans-serif;
+      }
+      main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+      h1 { font-family: Georgia, serif; font-weight: 560; letter-spacing: -0.02em; }
+      button, .button {
+        border: 0;
+        border-radius: 0.75rem;
+        background: var(--brass);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+      }
+      button.ghost { background: transparent; color: var(--cream); border: 1px solid rgba(198, 161, 91, 0.5); }
+      input {
+        width: 100%;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(198, 161, 91, 0.4);
+        background: var(--deep);
+        color: var(--cream);
+        font: inherit;
+        padding: 0.75rem 1rem;
+      }
+      .panel { background: var(--felt); border-radius: 1.5rem; padding: 1.25rem; }
+      .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+      .muted { color: var(--muted); }
+      .error { color: var(--suit); }
+      .card {
+        width: 4.6rem;
+        height: 6.4rem;
+        border-radius: 0.7rem;
+        background: var(--cream);
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 0.35rem 0.45rem;
+        font-family: Georgia, serif;
+      }
+      .card.red { color: var(--suit); }
+      .card .suit { text-align: center; font-size: 1.6rem; }
+      .card .flip { transform: rotate(180deg); align-self: end; }
+      .back {
+        width: 2.6rem;
+        height: 3.6rem;
+        border-radius: 0.4rem;
+        border: 1px solid rgba(198, 161, 91, 0.5);
+        background: var(--deep);
+        margin-left: -0.8rem;
+      }
+      .back:first-child { margin-left: 0; }
+      button.card {
+        background: var(--cream);
+        color: var(--ink);
+        font-weight: 500;
+        padding: 0.35rem 0.45rem;
+        width: 4.6rem;
+        height: 6.4rem;
+      }
+      button.card.red { color: var(--suit); }
+    </style>
+  </head>
+  <body>
+    <main>
+      {% block body %}{% endblock %}
+    </main>
+  </body>
+</html>

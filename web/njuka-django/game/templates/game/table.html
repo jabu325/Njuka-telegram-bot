@@ -1,0 +1,118 @@
+{% extends "game/base.html" %}
+{% load cards %}
+{% block body %}
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <p class="muted">Njuka · {{ game.code }}</p>
+      <h1>
+        {% if game.status == "waiting" %}Waiting
+        {% elif game.status == "ended" %}Table closed
+        {% elif game.status == "finished" %}
+          {% if game.winner_seat == None %}No winner{% elif game.winner_seat == seat.seat %}You won{% else %}{{ opponent_name }} won{% endif %}
+        {% elif your_turn %}Your turn
+        {% else %}{{ opponent_name }}'s turn
+        {% endif %}
+      </h1>
+    </div>
+    <form method="post" action="{% url 'leave' %}">{% csrf_token %}<button class="ghost" type="submit">Leave</button></form>
+  </div>
+
+  {% if game.status == "waiting" %}
+    <p>Share this code. The other player sits down with it.</p>
+    <p style="font: 3rem Georgia, serif; letter-spacing: 0.18em; color: var(--brass)">{{ game.code }}</p>
+  {% else %}
+    <section class="panel">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div>{{ opponent_name }}</div>
+          <div class="muted">{{ opponent_cards }} cards</div>
+        </div>
+        <div class="row">
+          {% for _ in "x"|ljust:opponent_cards %}<span class="back"></span>{% endfor %}
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-around;margin-top:1.5rem">
+        <div>
+          <div class="muted">Deck</div>
+          <div class="card" style="background:var(--deep);color:var(--brass);align-items:center;justify-content:center">{{ game.deck|length }}</div>
+        </div>
+        <div>
+          <div class="muted">Discard</div>
+          {% if game.active_card %}
+            <div class="card {% if game.active_card|red %}red{% endif %}">
+              <span>{{ game.active_card|slice:":-1" }}</span>
+              <span class="suit">{{ game.active_card|face|slice:"-1:" }}</span>
+              <span class="flip">{{ game.active_card|slice:":-1" }}</span>
+            </div>
+          {% else %}
+            <div class="card" style="background:transparent;color:var(--muted);border:1px dashed rgba(198,161,91,.4);align-items:center;justify-content:center">Empty</div>
+          {% endif %}
+        </div>
+      </div>
+      {% if winning_hand %}
+        <p class="muted" style="text-align:center">Winning hand</p>
+        <div class="row" style="justify-content:center">
+          {% for card in winning_hand %}
+            <div class="card {% if card|red %}red{% endif %}" aria-label="{{ card|label }}">
+              <span>{{ card|slice:":-1" }}</span>
+              <span class="suit">{{ card|face|slice:"-1:" }}</span>
+              <span class="flip">{{ card|slice:":-1" }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section style="margin-top:1rem">
+      <h2 style="font: 1.25rem Georgia, serif">{{ seat.display_name }}</h2>
+      {% if game.status != "finished" or game.winner_seat != seat.seat %}
+        <div class="row">
+          {% for card in your_hand %}
+            {% if you_can_discard %}
+              <form class="inline" method="post" action="{% url 'discard' %}">
+                {% csrf_token %}
+                <button class="card {% if card|red %}red{% endif %}" name="card" value="{{ card }}" aria-label="{{ card|label }}" type="submit">
+                  <span>{{ card|slice:":-1" }}</span>
+                  <span class="suit">{{ card|face|slice:"-1:" }}</span>
+                  <span class="flip">{{ card|slice:":-1" }}</span>
+                </button>
+              </form>
+            {% else %}
+              <div class="card {% if card|red %}red{% endif %}" aria-label="{{ card|label }}">
+                <span>{{ card|slice:":-1" }}</span>
+                <span class="suit">{{ card|face|slice:"-1:" }}</span>
+                <span class="flip">{{ card|slice:":-1" }}</span>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      <p>{% if error %}<span class="error">{{ error }}</span>{% else %}{{ game.notice }}{% endif %}</p>
+      <div class="row">
+        {% if you_must_answer %}
+          <form method="post" action="{% url 'draw' %}">{% csrf_token %}<button type="submit">Draw from deck</button></form>
+        {% endif %}
+        {% if claim_wins %}
+          <form method="post" action="{% url 'claim' %}">{% csrf_token %}<button type="submit">Take {{ active_face }} and win</button></form>
+        {% endif %}
+        {% if you_can_declare %}
+          <form method="post" action="{% url 'declare' %}">{% csrf_token %}<button type="submit">Declare win</button></form>
+        {% endif %}
+        {% if game.status == "finished" %}
+          <form method="post" action="{% url 'redeal' %}">{% csrf_token %}<button type="submit">New deal</button></form>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+  <script>
+    const version = {{ game.version }};
+    setInterval(async () => {
+      try {
+        const response = await fetch("{% url 'state' %}");
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.version !== version) location.reload();
+      } catch (error) {}
+    }, 1500);
+  </script>
+{% endblock %}

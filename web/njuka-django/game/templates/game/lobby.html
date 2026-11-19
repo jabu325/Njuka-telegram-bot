@@ -1,0 +1,30 @@
+{% extends "game/base.html" %}
+{% block body %}
+  <p class="muted">You and me</p>
+  <h1>Njuka</h1>
+  <p class="muted">Four cards. One pair, and two ranks next to each other. Ace is low, beside the two.</p>
+  <form method="post" class="panel" style="display:grid;gap:0.75rem;margin-top:1.5rem">
+    {% csrf_token %}
+    <label>
+      <span class="muted">Your name</span>
+      <input name="name" maxlength="18" required value="{{ name|default:'' }}" placeholder="What should we call you?" />
+    </label>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <button name="action" value="bot">Deal us in</button>
+    <button class="ghost" name="action" value="friend">Open a table for a friend</button>
+  </form>
+  <form method="post" style="display:grid;gap:0.75rem;margin-top:1.5rem">
+    {% csrf_token %}
+    <input type="hidden" name="name" value="{{ name|default:'' }}" id="join-name" />
+    <label>
+      <span class="muted">Join with a code</span>
+      <input name="code" maxlength="8" value="{{ code|default:'' }}" placeholder="ABC234" style="letter-spacing:0.2em;text-transform:uppercase" />
+    </label>
+    <button class="ghost" name="action" value="join">Sit down</button>
+  </form>
+  <script>
+    const nameInput = document.querySelector("input[name=name]");
+    const joinName = document.getElementById("join-name");
+    nameInput.addEventListener("input", () => { joinName.value = nameInput.value; });
+  </script>
+{% endblock %}

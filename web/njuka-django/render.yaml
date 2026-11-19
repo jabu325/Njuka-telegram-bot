@@ -1,0 +1,20 @@
+# Render free web service. Database is Neon. Media is Cloudinary.
+# Set the secret env vars in the Render dashboard. Do not commit them.
+services:
+  - type: web
+    name: njuka
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn njuka_site.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
