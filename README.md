@@ -2,6 +2,24 @@
 
 Telegram card game bot for a 2-player "twins and followers" game.
 
+## Setup
+
+Use Python 3.11 with the project environment:
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Set the token supplied by BotFather before starting the bot:
+
+```bash
+export TELEGRAM_BOT_TOKEN="your-token"
+.venv/bin/python bot.py
+```
+
+Never commit the token or put it directly in `config.py`.
+
 ## Commands
 
 - `/start`: health check and quick help
