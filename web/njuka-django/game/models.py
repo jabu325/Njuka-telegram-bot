@@ -3,6 +3,8 @@ from django.db import models
 
 class Game(models.Model):
     code = models.CharField(max_length=8, unique=True)
+    mode = models.CharField(max_length=16, default="private")
+    max_players = models.PositiveSmallIntegerField(default=2)
     status = models.CharField(max_length=16, default="waiting")
     turn_seat = models.PositiveSmallIntegerField(null=True, blank=True)
     deck = models.JSONField(default=list)
@@ -32,3 +34,13 @@ class Seat(models.Model):
 
     def __str__(self):
         return f"{self.display_name} @ {self.game.code}"
+
+
+class Message(models.Model):
+    game = models.ForeignKey(Game, related_name="messages", on_delete=models.CASCADE)
+    seat = models.ForeignKey(Seat, related_name="messages", on_delete=models.CASCADE)
+    kind = models.CharField(max_length=8, default="text")
+    body = models.TextField(blank=True, default="")
+    audio_data = models.TextField(blank=True, default="")
+    duration_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

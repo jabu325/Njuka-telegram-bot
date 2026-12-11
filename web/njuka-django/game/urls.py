@@ -10,6 +10,8 @@ urlpatterns = [
     path("table/claim/", views.claim_view, name="claim"),
     path("table/draw/", views.draw_view, name="draw"),
     path("table/declare/", views.declare_view, name="declare"),
+    path("table/start-group/", views.start_group_view, name="start_group"),
+    path("table/chat/", views.send_chat_view, name="send_chat"),
     path("table/redeal/", views.redeal_view, name="redeal"),
     path("table/leave/", views.leave_view, name="leave"),
 ]

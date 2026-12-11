@@ -106,9 +106,13 @@ def choose_discard(hand):
 
 
 def fresh_deal():
+    hands, deck = fresh_deal_for_players(2)
+    return hands[0], hands[1], deck
+
+
+def fresh_deal_for_players(player_count):
     deck = [f"{rank}{suit}" for suit in SUITS for rank in ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]]
     random.shuffle(deck)
-    opener = [deck.pop(), deck.pop(), deck.pop()]
-    other = [deck.pop(), deck.pop(), deck.pop()]
-    opener.append(deck.pop())
-    return opener, other, deck
+    hands = [[deck.pop(), deck.pop(), deck.pop()] for _ in range(player_count)]
+    hands[0].append(deck.pop())
+    return hands, deck

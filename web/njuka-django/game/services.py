@@ -4,7 +4,7 @@ import secrets
 from django.db import transaction
 
 from game.models import Game, Seat
-from game.rules import card_face, choose_discard, fresh_deal, is_winning_hand
+from game.rules import card_face, choose_discard, fresh_deal, fresh_deal_for_players, is_winning_hand
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -180,6 +180,39 @@ def create_lobby(name):
     raise GameError("Could not open a table. Try again.")
 
 
+def create_group_lobby(name):
+    name = clean_name(name)
+    for _ in range(5):
+        try:
+            with transaction.atomic():
+                game = Game.objects.create(code=_code(), status="waiting", mode="group", max_players=4, notice="Waiting for players.")
+                seat = Seat.objects.create(game=game, seat=0, display_name=name, secret=secrets.token_hex(24), hand=[])
+            return seat
+        except Exception as error:
+            if "unique" not in str(error).lower():
+                raise
+    raise GameError("Could not open a group game. Try again.")
+
+
+def start_group_game(secret):
+    seat, game = _locked_actor(secret)
+    if game.mode != "group":
+        raise GameError("Only group games can use group start.")
+    if seat.seat != 0:
+        raise GameError("Only the host can start the game.")
+    if game.status != "waiting":
+        raise GameError("This game has already started.")
+    players = list(game.seats.order_by("seat"))
+    if len(players) < 2:
+        raise GameError("At least two players are needed to start.")
+    hands, deck = fresh_deal_for_players(len(players))
+    for index, player in enumerate(players):
+        player.hand = hands[index]
+        player.save(update_fields=["hand"])
+    _save(game, status="active", turn_seat=0, deck=deck, active_card="", discarded_by=None, winner_seat=None,
+          notice=f"{players[0].display_name} opens. Throw one card, or declare if the hand already wins.")
+
+
 def join_lobby(code, name):
     name = clean_name(name)
     code = re.sub(r"[^A-Z0-9]", "", (code or "").upper())
@@ -189,15 +222,20 @@ def join_lobby(code, name):
             raise GameError("No table with that code.")
         if game.status != "waiting":
             raise GameError("That table has already started.")
+        if game.mode == "group":
+            occupied = set(game.seats.values_list("seat", flat=True))
+            next_seat = next((seat_number for seat_number in range(4) if seat_number not in occupied), None)
+            if next_seat is None or len(occupied) >= game.max_players:
+                raise GameError("This group is already full.")
+            seat = Seat.objects.create(game=game, seat=next_seat, display_name=name,
+                                       secret=secrets.token_hex(24), hand=[])
+            game.notice = f"Waiting for players. {name} joined seat {next_seat + 1}."
+            game.save(update_fields=["notice"])
+            return seat
         if game.seats.filter(seat=1).exists():
             raise GameError("That seat was just taken.")
-        seat = Seat.objects.create(
-            game=game,
-            seat=1,
-            display_name=name,
-            secret=secrets.token_hex(24),
-            hand=[],
-        )
+        seat = Seat.objects.create(game=game, seat=1, display_name=name,
+                                   secret=secrets.token_hex(24), hand=[])
         host = game.seats.get(seat=0)
         _deal_into(game, host.display_name, name, False)
     return seat
@@ -228,13 +266,17 @@ def discard(secret, card):
             raise GameError("Answer the discard first.")
         if len(hand) != 4 or card not in hand:
             raise GameError("You can only throw a card you hold, and only when you hold four.")
-        other = game.seats.exclude(pk=seat.pk).first()
+        occupied = list(game.seats.order_by("seat").values_list("seat", flat=True))
+        next_seat = next((candidate for offset in range(1, 4)
+                          for candidate in [(seat.seat + offset) % 4]
+                          if candidate in occupied), seat.seat)
+        other = game.seats.filter(seat=next_seat).first()
         other_name = other.display_name if other else "the other player"
         seat.hand = _drop_one(hand, card)
         seat.save(update_fields=["hand"])
         _save(
             game,
-            turn_seat=0 if seat.seat == 1 else 1,
+            turn_seat=next_seat,
             active_card=card,
             discarded_by=seat.seat,
             notice=f"{seat.display_name} threw {card_face(card)}. {other_name} may take it only to win, or draw.",
@@ -352,6 +394,14 @@ def redeal(secret):
             raise GameError("Finish this deal before starting another.")
         players = list(game.seats.order_by("seat"))
         if len(players) < 2:
-            raise GameError("Need both seats for a new deal.")
-        _deal_into(game, players[0].display_name, players[1].display_name, players[1].is_bot)
+            raise GameError("Need at least two seats for a new deal.")
+        if game.mode == "group":
+            hands, deck = fresh_deal_for_players(len(players))
+            for index, player in enumerate(players):
+                player.hand = hands[index]
+                player.save(update_fields=["hand"])
+            _save(game, status="active", turn_seat=0, deck=deck, active_card="", discarded_by=None,
+                  winner_seat=None, notice=f"New deal. {players[0].display_name} opens.")
+        else:
+            _deal_into(game, players[0].display_name, players[1].display_name, players[1].is_bot)
     settle_bot(seat.game_id)

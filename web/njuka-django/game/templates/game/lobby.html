@@ -1,5 +1,21 @@
 {% extends "game/base.html" %}
 {% block body %}
+{% if invite_mode %}
+  <main style="max-width:28rem;margin:20vh auto 0;padding:0">
+    <form method="post" class="panel" style="display:grid;gap:1rem">
+      {% csrf_token %}
+      <div>
+        <p class="muted" style="text-transform:uppercase;letter-spacing:.12em;font-size:.75rem">Join room {{ invite_code }}</p>
+        <h1 style="margin:.25rem 0">What should we call you?</h1>
+      </div>
+      <input name="name" maxlength="18" required value="{{ name|default:'' }}" placeholder="Enter your name" />
+      <input type="hidden" name="code" value="{{ invite_code }}" />
+      {% if error %}<p class="error">{{ error }}</p>{% endif %}
+      <button name="action" value="join" type="submit">Join table</button>
+      <button class="ghost" type="button" onclick="window.location.href=window.location.pathname">Exit table</button>
+    </form>
+  </main>
+{% else %}
   <p class="muted">You and me</p>
   <h1>Njuka</h1>
   <p class="muted">Four cards. One pair, and two ranks next to each other. Ace is low, beside the two.</p>
@@ -12,6 +28,7 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <button name="action" value="bot">Deal us in</button>
     <button class="ghost" name="action" value="friend">Open a table for a friend</button>
+    <button class="ghost" name="action" value="group">Create group game</button>
   </form>
   <form method="post" style="display:grid;gap:0.75rem;margin-top:1.5rem">
     {% csrf_token %}
@@ -27,4 +44,5 @@
     const joinName = document.getElementById("join-name");
     nameInput.addEventListener("input", () => { joinName.value = nameInput.value; });
   </script>
+{% endif %}
 {% endblock %}

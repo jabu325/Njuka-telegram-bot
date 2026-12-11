@@ -18,8 +18,27 @@
   </div>
 
   {% if game.status == "waiting" %}
-    <p>Share this code. The other player sits down with it.</p>
+    {% if game.mode == "group" %}
+      <p class="muted">Share the invite. The host can start with two players or wait for the room to fill.</p>
+      <div class="row" style="margin:1.5rem 0">
+        {% for player in players %}
+          <div class="panel" style="min-width:8rem;text-align:center">
+            <strong>{{ player.display_name }}</strong>
+            <div class="muted">Seat {{ player.seat|add:"1" }}</div>
+          </div>
+        {% endfor %}
+        {% if players|length < 4 %}<div class="panel muted" style="min-width:8rem;text-align:center;border:1px dashed rgba(198,161,91,.4);background:transparent">Open seat</div>{% endif %}
+      </div>
+      {% if is_host %}
+        <form method="post" action="{% url 'start_group' %}">{% csrf_token %}
+          <button type="submit" {% if not can_start_group %}disabled{% endif %}>Start game · {{ players|length }} players</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p>Share this code. The other player sits down with it.</p>
+    {% endif %}
     <p style="font: 3rem Georgia, serif; letter-spacing: 0.18em; color: var(--brass)">{{ game.code }}</p>
+    {% if game.mode == "group" %}<p><button type="button" class="ghost" onclick="navigator.share ? navigator.share({title:'Join my Njuka group',url:location.origin+'/?join={{ game.code }}'}) : navigator.clipboard.writeText(location.origin+'/?join={{ game.code }}')">Share invite link</button></p>{% endif %}
   {% else %}
     <section class="panel">
       <div class="row" style="justify-content:space-between">
@@ -104,7 +123,73 @@
       </div>
     </section>
   {% endif %}
+  <section class="chat-float">
+    <div class="chat-panel">
+      <div class="row" style="justify-content:space-between"><strong>Table chat</strong><button type="button" class="ghost" id="chat-toggle">Chat</button></div>
+      <div id="chat-body" hidden>
+        <div class="chat-list" id="chat-list">
+          {% for message in messages %}
+            <div class="chat-row {% if message.seat_id == seat.id %}mine{% endif %}">
+              <div class="muted" style="font-size:.75rem">{{ message.seat.display_name }}</div>
+              {% if message.kind == "voice" %}
+                <audio controls preload="metadata" src="{{ message.audio_data }}"></audio>
+                <div class="muted" style="font-size:.75rem">{{ message.duration_seconds }}s voice note</div>
+              {% else %}<div>{{ message.body }}</div>{% endif %}
+            </div>
+          {% empty %}<p class="muted">Send a message while players join.</p>{% endfor %}
+        </div>
+        <form method="post" action="{% url 'send_chat' %}" style="display:flex;gap:.5rem;margin-top:.75rem">
+          {% csrf_token %}<input type="hidden" name="kind" value="text" />
+          <input name="body" maxlength="1000" placeholder="Say something…" />
+          <button type="submit">Send</button>
+          <button type="button" id="record-voice" class="ghost">Mic</button>
+        </form>
+      </div>
+    </div>
+  </section>
+  <form id="voice-form" method="post" action="{% url 'send_chat' %}" hidden>
+    {% csrf_token %}<input type="hidden" name="kind" value="voice" /><input type="hidden" name="audio_data" /><input type="hidden" name="duration_seconds" />
+  </form>
   <script>
+    const chatToggle = document.getElementById('chat-toggle');
+    const chatBody = document.getElementById('chat-body');
+    chatToggle?.addEventListener('click', () => { chatBody.hidden = !chatBody.hidden; });
+    const recordButton = document.getElementById('record-voice');
+    let recorder = null;
+    let chunks = [];
+    let recordingStarted = 0;
+    recordButton?.addEventListener('click', async () => {
+      if (recorder?.state === 'recording') {
+        recorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const preferred = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+        recorder = preferred ? new MediaRecorder(stream, {mimeType: preferred}) : new MediaRecorder(stream);
+        chunks = [];
+        recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach(track => track.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onload = () => {
+            const duration = Math.min(30, Math.max(1, Math.floor((Date.now() - recordingStarted) / 1000)));
+            const form = document.getElementById('voice-form');
+            form.elements.audio_data.value = String(reader.result);
+            form.elements.duration_seconds.value = String(duration);
+            form.submit();
+          };
+          reader.readAsDataURL(blob);
+        };
+        recordingStarted = Date.now();
+        recorder.start(250);
+        recordButton.textContent = 'Stop';
+        setTimeout(() => { if (recorder?.state === 'recording') recorder.stop(); }, 30000);
+      } catch (error) {
+        alert('Microphone access is needed to record a voice note.');
+      }
+    });
     const version = {{ game.version }};
     setInterval(async () => {
       try {
