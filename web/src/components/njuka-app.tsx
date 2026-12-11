@@ -264,7 +264,7 @@ export function NjukaApp() {
             disabled={busy}
             className="w-full rounded-xl bg-brass px-4 py-3 font-medium text-ink disabled:opacity-60"
           >
-            Create private table
+            1 vs 1 match
           </button>
           <button
             type="button"
@@ -281,7 +281,7 @@ export function NjukaApp() {
           onClick={() => void run(() => createBotTable({ data: { name: name.trim() } }))}
           className="w-full rounded-xl border border-brass/50 px-4 py-3 font-medium text-cream disabled:opacity-50"
         >
-          Play solo against Grok
+          Play with computer
         </button>
         <form
           className="space-y-4"

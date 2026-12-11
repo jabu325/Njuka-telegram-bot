@@ -1,4 +1,5 @@
 {% extends "game/base.html" %}
+{% load static %}
 {% block body %}
 {% if invite_mode %}
   <main style="max-width:28rem;margin:20vh auto 0;padding:0">
@@ -16,7 +17,7 @@
     </form>
   </main>
 {% else %}
-  <p class="muted">You and me</p>
+  <p class="muted" style="text-transform:uppercase;letter-spacing:.12em;font-size:.75rem">A GAME BY INVINCIBLE GAMERZ ZM</p>
   <h1>Njuka</h1>
   <p class="muted">Four cards. One pair, and two ranks next to each other. Ace is low, beside the two.</p>
   <form method="post" class="panel" style="display:grid;gap:0.75rem;margin-top:1.5rem">
@@ -26,8 +27,8 @@
       <input name="name" maxlength="18" required value="{{ name|default:'' }}" placeholder="What should we call you?" />
     </label>
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
-    <button name="action" value="bot">Deal us in</button>
-    <button class="ghost" name="action" value="friend">Open a table for a friend</button>
+    <button name="action" value="bot">Play with computer</button>
+    <button class="ghost" name="action" value="friend">1 vs 1 match</button>
     <button class="ghost" name="action" value="group">Create group game</button>
   </form>
   <form method="post" style="display:grid;gap:0.75rem;margin-top:1.5rem">
@@ -39,6 +40,16 @@
     </label>
     <button class="ghost" name="action" value="join">Sit down</button>
   </form>
+  <section style="margin-top:1.5rem">
+    <p class="muted" style="margin-bottom:.75rem;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase">More games</p>
+    <a href="https://truthordare-dx5f.onrender.com/" target="_blank" rel="noopener noreferrer" style="display:grid;grid-template-columns:5.25rem 1fr;gap:.75rem;align-items:center;padding:.75rem;border:1px solid rgba(198,161,91,.45);border-radius:1rem;background:var(--felt);color:var(--cream);text-decoration:none">
+      <img src="{% static 'game/truth-or-dare.jpg' %}" alt="Truth or Dare" style="width:5.25rem;height:5.25rem;object-fit:cover;border-radius:.75rem" />
+      <div>
+        <strong style="display:block;font-size:1rem">Truth or Dare</strong>
+        <span class="muted" style="font-size:.8125rem">The Friendship Arcade</span>
+      </div>
+    </a>
+  </section>
   <script>
     const nameInput = document.querySelector("input[name=name]");
     const joinName = document.getElementById("join-name");

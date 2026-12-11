@@ -196,7 +196,12 @@
         const response = await fetch("{% url 'state' %}");
         if (!response.ok) return;
         const data = await response.json();
-        if (data.version !== version) location.reload();
+        if (data.version !== version) {
+          if (data.status === 'active' && data.turn === {{ seat.seat }}) {
+            window.njukaNotify?.('Njuka', 'It is your turn.');
+          }
+          location.reload();
+        }
       } catch (error) {}
     }, 1500);
   </script>

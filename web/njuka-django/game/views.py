@@ -91,7 +91,7 @@ def lobby(request):
                 "code": submitted_code,
                 "invite_code": submitted_code,
                 "invite_mode": action == "join" and bool(submitted_code),
-                "app_version": "1.1.0",
+                "app_version": "1.1.2",
             })
         _remember(request, seat)
         return redirect("table")
@@ -102,7 +102,7 @@ def lobby(request):
     return render(request, "game/lobby.html", {
         "invite_code": invite_code,
         "invite_mode": bool(invite_code),
-        "app_version": "1.1.0",
+        "app_version": "1.1.2",
     })
 
 
@@ -116,7 +116,7 @@ def table(request):
         seat.game.refresh_from_db()
     context = _table_context(seat)
     context["error"] = request.session.pop("njuka_error", "")
-    context["app_version"] = "1.1.0"
+    context["app_version"] = "1.1.2"
     return render(request, "game/table.html", context)
 
 
@@ -128,7 +128,7 @@ def state(request):
         settle_bot(seat.game_id)
         seat.game.refresh_from_db()
     game = seat.game
-    return JsonResponse({"ok": True, "version": game.version, "status": game.status, "turn": game.turn_seat})
+    return JsonResponse({"ok": True, "version": game.version, "status": game.status, "turn": game.turn_seat, "notice": game.notice})
 
 
 def _act(request, fn):
