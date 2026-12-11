@@ -1,7 +1,9 @@
 import re
 import secrets
+from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 
 from game.models import Game, Seat
 from game.rules import card_face, choose_discard, fresh_deal, fresh_deal_for_players, is_winning_hand
@@ -275,11 +277,13 @@ def discard(secret, card):
         other_name = other.display_name if other else "the other player"
         seat.hand = _drop_one(hand, card)
         seat.save(update_fields=["hand"])
+        bot_moves_next = bool(game.seats.filter(seat=next_seat, is_bot=True).exists())
         _save(
             game,
             turn_seat=next_seat,
             active_card=card,
             discarded_by=seat.seat,
+            bot_move_at=timezone.now() + timedelta(seconds=3) if bot_moves_next else None,
             notice=f"{seat.display_name} threw {card_face(card)}. {other_name} may take it only to win, or draw.",
         )
 def claim(secret):

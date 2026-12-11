@@ -11,6 +11,7 @@ class Game(models.Model):
     active_card = models.CharField(max_length=3, blank=True, default="")
     discarded_by = models.PositiveSmallIntegerField(null=True, blank=True)
     winner_seat = models.PositiveSmallIntegerField(null=True, blank=True)
+    bot_move_at = models.DateTimeField(null=True, blank=True)
     notice = models.TextField(blank=True, default="")
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -3,6 +3,7 @@ import secrets
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
+from django.utils import timezone
 
 from game.models import Announcement, Message, Seat, SupportMessage
 from game.rules import card_face, card_label, is_red, is_winning_hand, sort_hand
@@ -122,6 +123,7 @@ def table(request):
         and seat.game.turn_seat is not None
         and seat.game.turn_seat != seat.seat
         and seat.game.seats.filter(seat=seat.game.turn_seat, is_bot=True).exists()
+        and (seat.game.bot_move_at is None or seat.game.bot_move_at > timezone.now())
     )
     return render(request, "game/table.html", context)
 
@@ -131,10 +133,24 @@ def state(request):
     if seat is None:
         return JsonResponse({"ok": False}, status=403)
     if seat.game.status == "active":
-        settle_bot(seat.game_id)
+        bot_turn = seat.game.seats.filter(seat=seat.game.turn_seat, is_bot=True).exists()
+        move_due = seat.game.bot_move_at is None or seat.game.bot_move_at <= timezone.now()
+        if bot_turn and move_due:
+            settle_bot(seat.game_id)
         seat.game.refresh_from_db()
     game = seat.game
-    return JsonResponse({"ok": True, "version": game.version, "status": game.status, "turn": game.turn_seat, "notice": game.notice})
+    bot_turn = game.status == "active" and game.seats.filter(seat=game.turn_seat, is_bot=True).exists()
+    bot_thinking = bool(bot_turn and game.bot_move_at and game.bot_move_at > timezone.now())
+    return JsonResponse({
+        "ok": True,
+        "version": game.version,
+        "status": game.status,
+        "turn": game.turn_seat,
+        "notice": game.notice,
+        "active_card": game.active_card,
+        "deck_count": len(game.deck),
+        "bot_thinking": bot_thinking,
+    })
 
 
 def _act(request, fn):
