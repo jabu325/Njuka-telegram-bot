@@ -1,4 +1,4 @@
-const CACHE = "njuka-v1.1.6";
+const CACHE = "njuka-v1.1.7";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["/", "/static/game/manifest.json", "/static/game/njuka-favicon-32.png", "/static/game/njuka-favicon-64.png", "/static/game/njuka-app-180.png", "/static/game/njuka-app-192.png", "/static/game/njuka-app-512.png"])).then(() => self.skipWaiting()));

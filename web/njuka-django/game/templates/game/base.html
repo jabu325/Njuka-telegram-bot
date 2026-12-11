@@ -178,7 +178,7 @@
         <button type="button" id="enable-notifications" class="ghost">Enable notifications</button>
       </div>
       <p id="app-tool-status" class="muted" role="status" aria-live="polite" style="min-height:1.5rem;text-align:center;font-size:.75rem"></p>
-      <p class="muted" style="margin-top:1rem;text-align:center;font-size:.75rem;letter-spacing:.08em">Njuka v1.1.3</p>
+      <p class="muted" style="margin-top:1rem;text-align:center;font-size:.75rem;letter-spacing:.08em">Njuka v1.1.7</p>
     </main>
     <script>
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('{% static "game/sw.js" %}').catch(() => {});
@@ -194,6 +194,7 @@
       function updateInstallButton() {
         if (!installButton) return;
         installButton.hidden = isAppInstalled();
+        installButton.disabled = false;
       }
 
       function updateNotificationButton() {
@@ -205,20 +206,32 @@
 
       updateInstallButton();
       updateNotificationButton();
+
+      window.matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallButton);
       window.addEventListener('beforeinstallprompt', (event) => {
         event.preventDefault();
         installPrompt = event;
         if (installButton && !isAppInstalled()) installButton.hidden = false;
       });
-      document.getElementById('install-app')?.addEventListener('click', async () => {
-        if (!installPrompt) {
-          document.getElementById('app-tool-status').textContent = 'Use your browser menu to install Njuka.';
+      installButton?.addEventListener('click', async () => {
+        if (isAppInstalled()) {
+          updateInstallButton();
           return;
         }
-        installPrompt.prompt();
-        await installPrompt.userChoice;
-        installPrompt = null;
-        updateInstallButton();
+        if (installPrompt) {
+          installPrompt.prompt();
+          const choice = await installPrompt.userChoice;
+          installPrompt = null;
+          if (choice.outcome === 'accepted') {
+            document.getElementById('app-tool-status').textContent = 'Installing Njuka…';
+          }
+          updateInstallButton();
+          return;
+        }
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        document.getElementById('app-tool-status').textContent = isIos
+          ? 'On iPhone/iPad: tap Share, then Add to Home Screen.'
+          : 'Use your browser menu, then choose Install app or Add to Home Screen.';
       });
       window.addEventListener('appinstalled', () => {
         document.getElementById('app-tool-status').textContent = 'Njuka is installed.';
@@ -230,7 +243,8 @@
           return;
         }
         if (Notification.permission === 'granted') {
-          document.getElementById('app-tool-status').textContent = 'Browser notifications cannot be revoked from this page. Use your browser or device notification settings to disable them.';
+          document.getElementById('app-tool-status').textContent = 'Disable notifications in your browser or device notification settings.';
+          notificationButton.textContent = 'Disable notifications';
           return;
         }
         const permission = await Notification.requestPermission();
@@ -241,7 +255,7 @@
       });
       window.njukaNotify = (title, body) => {
         if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(title, { body, icon: '{% static "game/icon-192.png" %}', tag: 'njuka-table' });
+          new Notification(title, { body, icon: '{% static "game/njuka-app-192.png" %}', tag: 'njuka-table' });
         }
       };
     </script>

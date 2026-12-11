@@ -95,7 +95,7 @@ def lobby(request):
                 "code": submitted_code,
                 "invite_code": submitted_code,
                 "invite_mode": action == "join" and bool(submitted_code),
-                "app_version": "1.1.3",
+                "app_version": "1.1.7",
             })
         _remember(request, seat)
         return redirect("table")
@@ -106,7 +106,7 @@ def lobby(request):
     return render(request, "game/lobby.html", {
         "invite_code": invite_code,
         "invite_mode": bool(invite_code),
-        "app_version": "1.1.3",
+        "app_version": "1.1.7",
     })
 
 
@@ -117,7 +117,7 @@ def table(request):
     context = _table_context(seat)
     context["invite_url"] = request.build_absolute_uri(f"/?join={seat.game.code}")
     context["error"] = request.session.pop("njuka_error", "")
-    context["app_version"] = "1.1.3"
+    context["app_version"] = "1.1.7"
     context["bot_thinking"] = bool(
         seat.game.status == "active"
         and seat.game.turn_seat is not None
