@@ -46,6 +46,15 @@
     radial-gradient(ellipse at center, color-mix(in oklab, var(--color-felt) 92%, white) 0%, var(--color-felt) 58%, var(--color-felt-deep) 100%);
 }
 
+.room-chat-panel {
+  width: min(23rem, calc(100vw - 2rem));
+  height: min(32rem, calc(100dvh - 7rem));
+}
+
+.chat-message-bubble {
+  max-width: 85%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lift {
     transition: none;

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { RotateCcw } from "lucide-react";
 import {
   claimDiscard,
-  createTable,
+  createBotTable,
+  createGroupRoom,
+  createRoom,
   declareWin,
   discardCard,
   drawFromDeck,
@@ -11,46 +13,89 @@ import {
   fetchTable,
   joinTable,
   redeal,
+  startGroupGame,
   type ApiResult,
   type TableView,
 } from "@/lib/njuka/api";
 import { cardFace, cardLabel, isRed, sortHand, suitSymbol, rankOf, type CardId } from "@/lib/njuka/rules";
+import { RoomChat, WaitingRoom, type RoomSeat } from "./room-extras";
 
-const SEAT_KEY = "njuka-seat";
+const SEATS_KEY = "njuka-seats-v1";
+const LEGACY_SEAT_KEY = "njuka-seat";
+const CURRENT_SEAT_KEY = "njuka-current-seat";
 const NAME_KEY = "njuka-name";
 
-type Seat = { code: string; secret: string };
+type Seat = RoomSeat;
 
 function cn(...parts: Array<string | false | null | undefined>) {
   return clsx(parts);
 }
 
-function readSeat(): Seat | null {
+function readSeats(): Record<string, Seat> {
   try {
-    const raw = localStorage.getItem(SEAT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Seat;
-    if (!parsed.code || !parsed.secret) return null;
-    return parsed;
+    const raw = localStorage.getItem(SEATS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, Seat>;
+      return Object.fromEntries(Object.entries(parsed).filter(([key, value]) => key === value.code && Boolean(value.secret)));
+    }
+    const legacy = localStorage.getItem(LEGACY_SEAT_KEY);
+    if (!legacy) return {};
+    const seat = JSON.parse(legacy) as Seat;
+    return seat.code && seat.secret ? { [seat.code]: seat } : {};
   } catch {
-    return null;
+    return {};
   }
+}
+
+function readSeat(code?: string): Seat | null {
+  const seats = readSeats();
+  return seats[code ?? localStorage.getItem(CURRENT_SEAT_KEY) ?? ""] ?? null;
+}
+
+function storeSeat(seat: Seat) {
+  const seats = readSeats();
+  seats[seat.code] = seat;
+  localStorage.setItem(SEATS_KEY, JSON.stringify(seats));
+  localStorage.setItem(CURRENT_SEAT_KEY, seat.code);
+  localStorage.removeItem(LEGACY_SEAT_KEY);
+}
+
+function forgetSeat(seat: Seat) {
+  const seats = readSeats();
+  delete seats[seat.code];
+  const remaining = Object.keys(seats);
+  if (remaining.length) {
+    localStorage.setItem(SEATS_KEY, JSON.stringify(seats));
+    if (localStorage.getItem(CURRENT_SEAT_KEY) === seat.code) {
+      localStorage.setItem(CURRENT_SEAT_KEY, remaining.at(-1) ?? "");
+    }
+  } else {
+    localStorage.removeItem(SEATS_KEY);
+    localStorage.removeItem(CURRENT_SEAT_KEY);
+  }
+  localStorage.removeItem(LEGACY_SEAT_KEY);
 }
 
 export function NjukaApp() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [seat, setSeat] = useState<Seat | null>(null);
   const [view, setView] = useState<TableView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  const dealtPastWaiting = useRef(false);
 
   useEffect(() => {
     const storedName = localStorage.getItem(NAME_KEY) ?? "";
     setName(storedName);
-    const stored = readSeat();
+    const inviteCode = new URLSearchParams(window.location.search).get("join");
+    const cleanedInviteCode = inviteCode?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) ?? "";
+    if (cleanedInviteCode) {
+      setInviteCode(cleanedInviteCode);
+      setCode(cleanedInviteCode);
+    }
+    const stored = readSeat(cleanedInviteCode || undefined);
     if (!stored) {
       setReady(true);
       return;
@@ -59,7 +104,7 @@ export function NjukaApp() {
     void fetchTable({ data: stored }).then((result) => {
       if (result.ok) setView(result);
       else {
-        localStorage.removeItem(SEAT_KEY);
+        forgetSeat(stored);
         setSeat(null);
       }
       setReady(true);
@@ -93,15 +138,15 @@ export function NjukaApp() {
       }
       if (result.secret) {
         const next = { code: result.code, secret: result.secret };
-        localStorage.setItem(SEAT_KEY, JSON.stringify(next));
+        storeSeat(next);
         setSeat(next);
       } else if (!keepSeat) {
-        localStorage.removeItem(SEAT_KEY);
+        if (seat) forgetSeat(seat);
         setSeat(null);
       }
       setView(result);
-    } catch {
-      setError("The table did not answer. Try again.");
+    } catch (caught) {
+      setError(caught instanceof Error && caught.message ? caught.message : "The table did not answer. Try again.");
     } finally {
       setBusy(false);
     }
@@ -112,28 +157,13 @@ export function NjukaApp() {
     localStorage.setItem(NAME_KEY, value);
   }
 
-  useEffect(() => {
-    if (!ready || view?.status !== "waiting" || !seat || dealtPastWaiting.current) return;
-    dealtPastWaiting.current = true;
-    const label = (localStorage.getItem(NAME_KEY) || name || "You").trim() || "You";
-    setBusy(true);
-    setError("");
-    void (async () => {
-      await endTable({ data: seat });
-      const result = await createTable({ data: { name: label } });
-      if (!result.ok || !result.secret) {
-        dealtPastWaiting.current = false;
-        setError(result.ok ? "Could not deal." : result.error);
-        setBusy(false);
-        return;
-      }
-      const next = { code: result.code, secret: result.secret };
-      localStorage.setItem(SEAT_KEY, JSON.stringify(next));
-      setSeat(next);
-      setView(result);
-      setBusy(false);
-    })();
-  }, [ready, view?.status, seat, name]);
+  function clearInvite() {
+    setInviteCode("");
+    setCode("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("join");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 
   if (!ready) {
     return (
@@ -144,13 +174,65 @@ export function NjukaApp() {
   }
 
   if (!view || !seat) {
+    if (inviteCode) {
+      return (
+        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-5 py-10">
+          <form
+            className="space-y-5 rounded-3xl bg-felt px-5 py-6 shadow-lg"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const trimmed = name.trim();
+              if (!trimmed) {
+                setError("Type a name so the other players know who joined.");
+                return;
+              }
+              void run(() => joinTable({ data: { name: trimmed, code: inviteCode } }));
+            }}
+          >
+            <div className="space-y-2">
+              <p className="text-xs font-medium tracking-widest text-brass uppercase">Join room {inviteCode}</p>
+              <h1 className="text-3xl text-cream">What should we call you?</h1>
+            </div>
+            <label className="block space-y-2">
+              <span className="sr-only">Your name</span>
+              <input
+                value={name}
+                maxLength={18}
+                autoComplete="nickname"
+                autoFocus
+                onChange={(event) => rememberName(event.target.value)}
+                className="w-full rounded-xl border border-brass/40 bg-felt-deep px-4 py-3 text-cream outline-none focus:border-brass"
+                placeholder="Enter your name"
+              />
+            </label>
+            {error ? <p className="text-sm text-suit">{error}</p> : null}
+            <button
+              type="submit"
+              disabled={busy || !name.trim()}
+              className="w-full rounded-xl bg-brass px-4 py-3 font-medium text-ink disabled:opacity-60"
+            >
+              Join table
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={clearInvite}
+              className="w-full rounded-xl border border-brass/50 px-4 py-3 font-medium text-cream disabled:opacity-60"
+            >
+              Exit table
+            </button>
+          </form>
+        </main>
+      );
+    }
+
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-8 px-5 py-10">
         <header className="space-y-2">
           <p className="text-xs font-medium tracking-widest text-brass uppercase">You and me</p>
           <h1 className="text-5xl text-cream">Njuka</h1>
           <p className="text-pretty text-muted">
-            Four cards. One pair, and two ranks that sit next to each other. Ace is low, beside the two. I take the other seat.
+            Four cards. Build a pair, then find two neighboring ranks. Ace is low, beside the two. Invite a friend or play a solo deal.
           </p>
         </header>
         <form
@@ -162,7 +244,7 @@ export function NjukaApp() {
               setError("Type a name so the other player knows who sat down.");
               return;
             }
-            void run(() => createTable({ data: { name: trimmed } }));
+            void run(() => createRoom({ data: { name: trimmed } }));
           }}
         >
           <label className="block space-y-2">
@@ -182,9 +264,25 @@ export function NjukaApp() {
             disabled={busy}
             className="w-full rounded-xl bg-brass px-4 py-3 font-medium text-ink disabled:opacity-60"
           >
-            Deal us in
+            Create private table
+          </button>
+          <button
+            type="button"
+            disabled={busy || !name.trim()}
+            onClick={() => void run(() => createGroupRoom({ data: { name: name.trim() } }))}
+            className="w-full rounded-xl border border-brass/50 px-4 py-3 font-medium text-cream disabled:opacity-60"
+          >
+            Create group game
           </button>
         </form>
+        <button
+          type="button"
+          disabled={busy || !name.trim()}
+          onClick={() => void run(() => createBotTable({ data: { name: name.trim() } }))}
+          className="w-full rounded-xl border border-brass/50 px-4 py-3 font-medium text-cream disabled:opacity-50"
+        >
+          Play solo against Grok
+        </button>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -198,7 +296,7 @@ export function NjukaApp() {
           }}
         >
           <label className="block space-y-2">
-            <span className="text-sm text-muted">Join with a code</span>
+            <span className="text-sm text-muted">Join a friend’s table</span>
             <input
               value={code}
               maxLength={8}
@@ -212,7 +310,7 @@ export function NjukaApp() {
             disabled={busy}
             className="w-full rounded-xl border border-brass/50 px-4 py-3 font-medium text-cream disabled:opacity-60"
           >
-            Sit down
+            Join table
           </button>
         </form>
       </main>
@@ -220,19 +318,22 @@ export function NjukaApp() {
   }
 
   if (view.status === "waiting") {
-    return (
-      <main className="grid min-h-screen place-items-center bg-felt-deep px-6 text-center text-cream">
-        <div className="space-y-3">
-          <h1 className="text-4xl">Dealing us in</h1>
-          <p className="text-muted">{error || "Taking the other seat."}</p>
-        </div>
-      </main>
-    );
+    return <WaitingRoom view={view} seat={seat} busy={busy} error={error} onStart={() => void run(() => startGroupGame({ data: seat }))} onEnd={() => void run(async () => {
+      const result = await endTable({ data: seat });
+      if (result.ok) {
+        forgetSeat(seat);
+        clearInvite();
+        setSeat(null);
+        setView(null);
+      }
+      return result;
+    })} />;
   }
 
   return (
     <Table
       view={view}
+      seat={seat}
       busy={busy}
       error={error}
       onDiscard={(card) => void run(() => discardCard({ data: { ...seat, card } }))}
@@ -244,7 +345,8 @@ export function NjukaApp() {
         void run(async () => {
           const result = await endTable({ data: seat });
           if (result.ok) {
-            localStorage.removeItem(SEAT_KEY);
+            forgetSeat(seat);
+            clearInvite();
             setSeat(null);
             setView(null);
           }
@@ -257,6 +359,7 @@ export function NjukaApp() {
 
 function Table({
   view,
+  seat,
   busy,
   error,
   onDiscard,
@@ -267,6 +370,7 @@ function Table({
   onEnd,
 }: {
   view: TableView;
+  seat: Seat;
   busy: boolean;
   error: string;
   onDiscard: (card: CardId) => void;
@@ -414,6 +518,7 @@ function Table({
           ) : null}
         </div>
       </section>
+      <RoomChat seat={seat} yourSeat={view.yourSeat} />
     </main>
   );
 }
@@ -442,9 +547,7 @@ function PlayingCard({ card, playable = false, onPlay }: { card: CardId; playabl
 
 function CardBack({ className }: { className?: string }) {
   return (
-    <div className={cn("relative h-16 w-11 rounded-lg border border-brass/50 bg-felt-deep shadow-sm", className)}>
-      <span className="absolute inset-1 rounded-md border border-brass/40" />
-    </div>
+    <div className={cn("relative h-16 w-11 rounded-lg border border-brass/50 bg-felt-deep shadow-sm", className)} />
   );
 }
 
@@ -454,7 +557,6 @@ function Pile({ label, count }: { label: string; count: number }) {
       <p className="text-xs tracking-wider text-muted uppercase">{label}</p>
       <div className="relative h-28 w-20">
         <CardBack className="absolute top-2 left-2 h-28 w-20" />
-        <CardBack className="absolute top-1 left-1 h-28 w-20" />
         <div className="absolute inset-0 grid place-items-center rounded-xl border border-brass/50 bg-felt-deep">
           <span className="font-display text-2xl text-brass tabular-nums">{count}</span>
         </div>

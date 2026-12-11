@@ -128,6 +128,11 @@ export function sortHand(cards: CardId[]): CardId[] {
 }
 
 export function freshDeal(): { hands: [CardId[], CardId[]]; deck: CardId[] } {
+  const deal = freshDealForPlayers(2);
+  return { hands: [deal.hands[0]!, deal.hands[1]!], deck: deal.deck };
+}
+
+export function freshDealForPlayers(playerCount: number): { hands: CardId[][]; deck: CardId[] } {
   const deck: CardId[] = [];
   for (const suit of SUIT_LETTERS) {
     for (const rank of ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]) {
@@ -145,8 +150,7 @@ export function freshDeal(): { hands: [CardId[], CardId[]]; deck: CardId[] } {
     if (!card) throw new Error("Deck ran out during the deal.");
     return card;
   };
-  const opener: CardId[] = [take(), take(), take()];
-  const other: CardId[] = [take(), take(), take()];
-  opener.push(take());
-  return { hands: [opener, other], deck };
+  const hands = Array.from({ length: playerCount }, () => [take(), take(), take()] as CardId[]);
+  hands[0]!.push(take());
+  return { hands, deck };
 }
