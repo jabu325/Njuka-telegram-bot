@@ -103,7 +103,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-C_w3XCyJ.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BPTJIk87.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -123,41 +123,65 @@ async function getStartManifest(matchedRoutes) {
 	};
 }
 var manifest = {
-	"0c56ccbac085a95f6a0e0d940aaf44040b68ecb1da7abac3aee50be36c0175c5": {
-		functionName: "createTable_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+	"3fc98aead501b10340a9df2e19f34189fd3dd683548f575c7f0ad95f7d610692": {
+		functionName: "fetchChat_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"41271a4b8d0d155612a2fc99e162da4f58ecd705c4091c019b364ba9b1b9b6bc": {
 		functionName: "claimDiscard_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"4131be38f5eb691726a83c6ab8c5897b1c93c921cefa1914914378cef17fbe34": {
 		functionName: "declareWin_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"691d7dab10930edaae79140515bab13b871aad90b83bba3f1f5d6493c4f11f69": {
+		functionName: "createBotTable_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"6f867023c7f9162ae814809ab6f54a7d15a977efd1f8c5c67a521c4083472e55": {
 		functionName: "fetchTable_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"729490b89a4469f5e276811402877d28daa4b53bab7882ccae691baa8bda08d0": {
 		functionName: "joinTable_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"7e8be7ce588392d47f2328fe463cb904960757d706bc56dfb5eb47f8e5f67349": {
 		functionName: "endTable_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"9dffef5491ff7df73eabf5845e9db82eabf418f97b5b540e13d216112b5fc057": {
+		functionName: "createGroupRoom_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"a144669805c1a2fa102281e73b25f3f99505c1227ccfe64ab524e365ac717f1b": {
 		functionName: "drawFromDeck_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"a52abddf1a954b5d254313feba994afd6d2137098297ae90a2b55ce36dabd930": {
+		functionName: "startGroupGame_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"b1be771152c03d20591086348ac5a7a0bc6cc4f89d0c27ab8443675bebbd5886": {
+		functionName: "createRoom_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"c53ed9c17c508be8f886b921e2d10b7286676bef03d265c6640f00cca14a1e2b": {
+		functionName: "sendChatVoice_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"ccb0594ad651d50ad938122bb1c1339e6414df6545e7690117939c2eabdf0880": {
 		functionName: "redeal_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
 	},
 	"d7dafe63d7e5f8bcdf12e8136698d04acc1f29d67be7fd2c8d1d1cfe14c6ef9a": {
 		functionName: "discardCard_createServerFn_handler",
-		importer: () => import("./api-Cs75EvNp.mjs")
+		importer: () => import("./api-BbPf90BZ.mjs")
+	},
+	"e1891e2a74a1ddd50b3442b71131d3fe59cc4e2a71f7ad10e2d9df3d0044551f": {
+		functionName: "sendChatMessage_createServerFn_handler",
+		importer: () => import("./api-BbPf90BZ.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -1562,7 +1586,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-C-TzMjjH.mjs").then((n) => n.t),
+		import("./router-CEsTRiMt.mjs").then((n) => n.t),
 		import("./start-5Z2QO8AU.mjs"),
 		import("./empty-plugin-adapters-D9UWiqvJ.mjs")
 	]);

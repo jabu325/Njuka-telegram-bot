@@ -1,4 +1,4 @@
-//#region node_modules/.nitro/vite/services/ssr/assets/rules-B2Ifqrra.js
+//#region node_modules/.nitro/vite/services/ssr/assets/rules-CPfAbJgS.js
 var RANKS = [
 	"A",
 	"2",
@@ -51,6 +51,42 @@ var RANK_NAME = {
 function rankOf(card) {
 	return card.slice(0, -1);
 }
+function rankValue(card) {
+	return RANK_VALUE[rankOf(card)] ?? 0;
+}
+function keepScore(cards) {
+	const freq = /* @__PURE__ */ new Map();
+	for (const card of cards) {
+		const value = rankValue(card);
+		if (!value) continue;
+		freq.set(value, (freq.get(value) ?? 0) + 1);
+	}
+	const pairs = [...freq.entries()].filter(([, count]) => count >= 2).map(([value]) => value);
+	const singles = [...freq.entries()].filter(([, count]) => count === 1).map(([value]) => value).sort((a, b) => a - b);
+	let score = pairs.length > 0 ? 8 : 0;
+	for (let i = 0; i < singles.length; i += 1) for (let j = i + 1; j < singles.length; j += 1) {
+		const gap = singles[j] - singles[i];
+		if (gap === 1) score += 5;
+		else if (gap === 2) score += 1;
+	}
+	for (const pair of pairs) for (const single of singles) if (Math.abs(pair - single) === 1) score += 3;
+	return score;
+}
+function chooseDiscard(hand) {
+	let best = hand[0] ?? "";
+	let bestScore = -1;
+	let bestRank = -1;
+	hand.forEach((card, index) => {
+		const score = keepScore(hand.filter((_, cardIndex) => cardIndex !== index));
+		const rank = rankValue(card);
+		if (score > bestScore || score === bestScore && rank > bestRank) {
+			best = card;
+			bestScore = score;
+			bestRank = rank;
+		}
+	});
+	return best;
+}
 function suitOf(card) {
 	return card.slice(-1);
 }
@@ -88,6 +124,13 @@ function sortHand(cards) {
 	});
 }
 function freshDeal() {
+	const deal = freshDealForPlayers(2);
+	return {
+		hands: [deal.hands[0], deal.hands[1]],
+		deck: deal.deck
+	};
+}
+function freshDealForPlayers(playerCount) {
 	const deck = [];
 	for (const suit of SUIT_LETTERS) for (const rank of [
 		"2",
@@ -115,21 +158,16 @@ function freshDeal() {
 		if (!card) throw new Error("Deck ran out during the deal.");
 		return card;
 	};
-	const opener = [
+	const hands = Array.from({ length: playerCount }, () => [
 		take(),
 		take(),
 		take()
-	];
-	const other = [
-		take(),
-		take(),
-		take()
-	];
-	opener.push(take());
+	]);
+	hands[0].push(take());
 	return {
-		hands: [opener, other],
+		hands,
 		deck
 	};
 }
 //#endregion
-export { isWinningHand as a, suitSymbol as c, isRed as i, cardLabel as n, rankOf as o, freshDeal as r, sortHand as s, cardFace as t };
+export { freshDealForPlayers as a, rankOf as c, freshDeal as i, sortHand as l, cardLabel as n, isRed as o, chooseDiscard as r, isWinningHand as s, cardFace as t, suitSymbol as u };
