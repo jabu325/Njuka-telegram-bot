@@ -1,7 +1,7 @@
 {% extends "game/base.html" %}
 {% load cards %}
 {% block body %}
-  <div class="row" style="justify-content:space-between">
+  <div class="game-heading">
     <div>
       <p class="muted">Njuka · {{ game.code }}</p>
       <h1>
@@ -14,12 +14,12 @@
         {% endif %}
       </h1>
     </div>
-    <form method="post" action="{% url 'leave' %}">{% csrf_token %}<button class="ghost" type="submit">Leave</button></form>
+    <form method="post" action="{% url 'leave' %}">{% csrf_token %}<button class="ghost action-button" type="submit">Leave</button></form>
   </div>
 
   {% if game.status == "waiting" %}
     {% if game.mode == "group" %}
-      <p class="muted">Share the invite. The host can start with two players or wait for the room to fill.</p>
+      <p class="muted">Share your invite link. The host can start with two players or wait for the room to fill.</p>
       <div class="row" style="margin:1.5rem 0">
         {% for player in players %}
           <div class="panel" style="min-width:8rem;text-align:center">
@@ -30,15 +30,22 @@
         {% if players|length < 4 %}<div class="panel muted" style="min-width:8rem;text-align:center;border:1px dashed rgba(198,161,91,.4);background:transparent">Open seat</div>{% endif %}
       </div>
       {% if is_host %}
-        <form method="post" action="{% url 'start_group' %}">{% csrf_token %}
-          <button type="submit" {% if not can_start_group %}disabled{% endif %}>Start game · {{ players|length }} players</button>
+        <form method="post" action="{% url 'start_group' %}" class="action-form">{% csrf_token %}
+          <button class="action-button" type="submit" {% if not can_start_group %}disabled{% endif %}>Start game · {{ players|length }} players</button>
         </form>
       {% endif %}
     {% else %}
-      <p>Share this code. The other player sits down with it.</p>
+      <p class="muted">Share your invite link. Your friend joins the table from it.</p>
     {% endif %}
-    <p style="font: 3rem Georgia, serif; letter-spacing: 0.18em; color: var(--brass)">{{ game.code }}</p>
-    {% if game.mode == "group" %}<p><button type="button" class="ghost" onclick="navigator.share ? navigator.share({title:'Join my Njuka group',url:location.origin+'/?join={{ game.code }}'}) : navigator.clipboard.writeText(location.origin+'/?join={{ game.code }}')">Share invite link</button></p>{% endif %}
+    <section class="invite-card">
+      <p class="invite-code">{{ game.code }}</p>
+      <div class="invite-actions">
+        <button type="button" id="share-invite" class="action-button">Share invite link</button>
+        <button type="button" id="copy-invite" class="ghost action-button">Copy link</button>
+      </div>
+      <input id="invite-url" readonly aria-label="Room invite link" value="{{ invite_url }}" />
+      <p id="invite-feedback" class="muted" role="status" aria-live="polite"></p>
+    </section>
   {% else %}
     <section class="panel">
       <div class="row" style="justify-content:space-between">
@@ -64,7 +71,10 @@
               <span class="flip">{{ game.active_card|slice:":-1" }}</span>
             </div>
           {% else %}
-            <div class="card" style="background:transparent;color:var(--muted);border:1px dashed rgba(198,161,91,.4);align-items:center;justify-content:center">Empty</div>
+          <div class="discard-stack{% if bot_thinking %} is-thinking{% endif %}" role="status" aria-live="polite" aria-label="{% if bot_thinking %}Grok is thinking{% else %}Discard pile{% endif %}">
+            <span class="thinking-spinner" aria-hidden="true"></span>
+            <div class="card discard-empty" id="discard-pile" style="background:transparent;color:var(--muted);border:1px dashed rgba(198,161,91,.4);align-items:center;justify-content:center"><span>Empty</span></div>
+          </div>
           {% endif %}
         </div>
       </div>
@@ -107,59 +117,145 @@
         </div>
       {% endif %}
       <p>{% if error %}<span class="error">{{ error }}</span>{% else %}{{ game.notice }}{% endif %}</p>
-      <div class="row">
+      <div class="action-row">
         {% if you_must_answer %}
-          <form method="post" action="{% url 'draw' %}">{% csrf_token %}<button type="submit">Draw from deck</button></form>
+          <form method="post" action="{% url 'draw' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Draw from deck</button></form>
         {% endif %}
         {% if claim_wins %}
-          <form method="post" action="{% url 'claim' %}">{% csrf_token %}<button type="submit">Take {{ active_face }} and win</button></form>
+          <form method="post" action="{% url 'claim' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Take {{ active_face }} and win</button></form>
         {% endif %}
         {% if you_can_declare %}
-          <form method="post" action="{% url 'declare' %}">{% csrf_token %}<button type="submit">Declare win</button></form>
+          <form method="post" action="{% url 'declare' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Declare win</button></form>
         {% endif %}
         {% if game.status == "finished" %}
-          <form method="post" action="{% url 'redeal' %}">{% csrf_token %}<button type="submit">New deal</button></form>
+          <form method="post" action="{% url 'redeal' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">New deal</button></form>
         {% endif %}
       </div>
     </section>
   {% endif %}
   <section class="chat-float">
-    <div class="chat-panel">
-      <div class="row" style="justify-content:space-between"><strong>Table chat</strong><button type="button" class="ghost" id="chat-toggle">Chat</button></div>
-      <div id="chat-body" hidden>
+    <div class="chat-panel" id="chat-panel" hidden>
+      <div class="row" style="justify-content:space-between"><strong>Table chat</strong><button type="button" class="ghost" id="chat-close" aria-label="Close chat">×</button></div>
+      <div id="chat-body">
         <div class="chat-list" id="chat-list">
           {% for message in messages %}
             <div class="chat-row {% if message.seat_id == seat.id %}mine{% endif %}">
-              <div class="muted" style="font-size:.75rem">{{ message.seat.display_name }}</div>
+              <div class="chat-message-header"><strong>{{ message.seat.display_name }}</strong><time>{{ message.created_at|date:"H:i" }}</time></div>
               {% if message.kind == "voice" %}
                 <audio controls preload="metadata" src="{{ message.audio_data }}"></audio>
-                <div class="muted" style="font-size:.75rem">{{ message.duration_seconds }}s voice note</div>
-              {% else %}<div>{{ message.body }}</div>{% endif %}
+                <div class="chat-message-body">Voice note · {{ message.duration_seconds }}s</div>
+              {% else %}<div class="chat-message-body">{{ message.body }}</div>{% endif %}
             </div>
           {% empty %}<p class="muted">Send a message while players join.</p>{% endfor %}
         </div>
-        <form method="post" action="{% url 'send_chat' %}" style="display:flex;gap:.5rem;margin-top:.75rem">
+        <form method="post" action="{% url 'send_chat' %}" id="chat-form" style="display:flex;gap:.5rem;margin-top:.75rem">
           {% csrf_token %}<input type="hidden" name="kind" value="text" />
           <input name="body" maxlength="1000" placeholder="Say something…" />
-          <button type="submit">Send</button>
-          <button type="button" id="record-voice" class="ghost">Mic</button>
+          <button type="submit" id="chat-send">Send</button>
+          <button type="button" id="record-voice" class="ghost" aria-label="Start voice recording" title="Record voice note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button>
+          <span id="recording-counter" class="recording-counter" aria-live="off">00:00</span>
         </form>
       </div>
     </div>
+    <button type="button" class="chat-bubble" id="chat-toggle" aria-expanded="false" aria-controls="chat-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></svg><span>Chat</span></button>
   </section>
+  <button type="button" class="support-bubble" id="support-open" aria-label="Contact support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></svg><span>Support</span></button>
+  <aside class="support-drawer" id="support-drawer" hidden aria-label="Support and announcements">
+    <header><h2>Support &amp; updates</h2><button type="button" id="support-close" aria-label="Close support">×</button></header>
+    <section><h3>Announcements</h3><ol id="announcement-list" aria-live="polite"><li class="muted">Loading updates…</li></ol></section>
+    <section><h3>Contact support</h3><ol id="support-messages" aria-live="polite"></ol>
+      <form id="support-form" action="{% url 'support_chat' %}" data-feed-url="{% url 'announcements_feed' %}">
+        {% csrf_token %}<label class="sr-only" for="support-text">Message support</label>
+        <textarea id="support-text" name="message" maxlength="2000" placeholder="Leave feedback or ask for help" required></textarea>
+        <button class="action-button" type="submit">Send message</button>
+      </form>
+      <p id="support-status" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
   <form id="voice-form" method="post" action="{% url 'send_chat' %}" hidden>
     {% csrf_token %}<input type="hidden" name="kind" value="voice" /><input type="hidden" name="audio_data" /><input type="hidden" name="duration_seconds" />
   </form>
   <script>
     const chatToggle = document.getElementById('chat-toggle');
     const chatBody = document.getElementById('chat-body');
-    chatToggle?.addEventListener('click', () => { chatBody.hidden = !chatBody.hidden; });
+    const chatPanel = document.getElementById('chat-panel');
+    const appTools = () => document.querySelector('.app-tools');
+    chatToggle?.addEventListener('click', () => { chatPanel.hidden = !chatPanel.hidden; chatToggle.hidden = !chatPanel.hidden ? true : false; const tools=appTools(); if(tools) tools.hidden = !chatPanel.hidden; chatToggle.setAttribute('aria-expanded', String(!chatPanel.hidden)); if(!chatPanel.hidden) supportDrawer.hidden=true; });
+    document.getElementById('chat-close')?.addEventListener('click', () => { chatPanel.hidden = true; chatToggle.hidden=false; const tools=appTools(); if(tools) tools.hidden=false; chatToggle.setAttribute('aria-expanded', 'false'); });
+    const chatList = document.getElementById('chat-list');
+    const playerSeat = {{ seat.seat }};
+    function renderRoomMessages(rows) {
+      chatList.replaceChildren();
+      if (!rows.length) { addTextMessage(chatList, 'No messages yet. Say hello.'); return; }
+      rows.forEach(row => {
+        const item=document.createElement('li'); item.className='chat-row'+(row.seat===playerSeat?' mine':'');
+        const header=document.createElement('header'); header.className='chat-message-header'; const author=document.createElement('strong'); author.textContent=row.seat===playerSeat?'You':row.name; const time=document.createElement('time'); time.textContent=row.created_at; header.append(author,time); item.append(header);
+        if(row.kind==='voice') { const audio=document.createElement('audio'); audio.controls=true; audio.preload='none'; audio.src=row.audio_data; item.append(audio); const duration=document.createElement('small'); duration.textContent=`${row.duration_seconds||0}s voice note`; item.append(duration); }
+        else { const body=document.createElement('div'); body.className='chat-message-body'; body.textContent=row.body; item.append(body); }
+        chatList.append(item);
+      });
+      chatList.scrollTop=chatList.scrollHeight;
+    }
+    async function loadRoomMessages() {
+      try { const response=await fetch("{% url 'send_chat' %}", {headers:{Accept:'application/json'}}); if(response.ok){const data=await response.json();renderRoomMessages(data.messages);} }
+      catch(error) { /* Retry at the next poll. */ }
+    }
+    window.setInterval(() => { if(!chatPanel.hidden) loadRoomMessages(); }, 2500);
+    const supportDrawer = document.getElementById('support-drawer');
+    document.getElementById('support-open')?.addEventListener('click', () => { supportDrawer.hidden = !supportDrawer.hidden; if (!supportDrawer.hidden) { chatPanel.hidden=true; chatToggle.hidden=false; const tools=appTools(); if(tools) tools.hidden=false; chatToggle.setAttribute('aria-expanded','false'); loadSupport(); } });
+    document.getElementById('support-close')?.addEventListener('click', () => { supportDrawer.hidden = true; });
+    const supportForm = document.getElementById('support-form');
+    const supportMessages = document.getElementById('support-messages');
+    const announcements = document.getElementById('announcement-list');
+    const supportStatus = document.getElementById('support-status');
+    const supportButton = document.getElementById('support-open');
+    const seenAnnouncementKey = 'njuka-seen-announcement';
+    let newestAnnouncement = Number(localStorage.getItem(seenAnnouncementKey) || 0);
+    function addTextMessage(list, text, detail) { const item=document.createElement('li'); item.textContent=text; if(detail){const small=document.createElement('small');small.textContent=detail;item.append(small);} list.append(item); }
+    async function loadSupport() {
+      try {
+        const [messagesResponse, feedResponse] = await Promise.all([fetch(supportForm.action), fetch(supportForm.dataset.feedUrl)]);
+        const messagesData = await messagesResponse.json(); const feedData = await feedResponse.json();
+        supportMessages.replaceChildren();
+        messagesData.messages.forEach(row => addTextMessage(supportMessages, `${row.is_staff ? 'Njuka support' : 'You'}: ${row.text}`, row.created_at));
+        announcements.replaceChildren();
+        if (!feedData.announcements.length) addTextMessage(announcements, 'No new announcements.');
+        feedData.announcements.forEach(row => addTextMessage(announcements, row.title, `${row.created_at} · ${row.body}`));
+        const latestId = Math.max(0, ...feedData.announcements.map(row => row.id));
+        const stored = localStorage.getItem(seenAnnouncementKey);
+        if (stored === null) { newestAnnouncement = latestId; localStorage.setItem(seenAnnouncementKey, String(latestId)); }
+        else if (latestId > newestAnnouncement) {
+          newestAnnouncement = latestId;
+          if (supportDrawer.hidden) {
+            supportButton.dataset.newUpdates = 'true';
+            if ('Notification' in window && Notification.permission === 'granted') new Notification('Njuka update', { body: 'Open Support & updates to see the latest announcement.' });
+          } else localStorage.setItem(seenAnnouncementKey, String(latestId));
+        }
+      } catch { supportStatus.textContent='Support is temporarily unavailable.'; }
+    }
+    window.setInterval(() => { loadSupport(); }, 30000);
+    void loadSupport();
+    document.getElementById('support-open')?.addEventListener('click', () => { if(!supportDrawer.hidden) { supportButton.dataset.newUpdates='false'; localStorage.setItem(seenAnnouncementKey, String(newestAnnouncement)); } });
+    supportForm?.addEventListener('submit', async event => {
+      event.preventDefault(); const button=supportForm.querySelector('button[type=submit]'); button.disabled=true; supportStatus.textContent='Sending…';
+      try { const response=await fetch(supportForm.action,{method:'POST',body:new FormData(supportForm),headers:{Accept:'application/json'}}); const result=await response.json(); if(!response.ok) throw new Error(result.error||'Could not send your message.'); supportForm.reset(); supportStatus.textContent='Message sent.'; await loadSupport(); }
+      catch(error){supportStatus.textContent=error.message||'Could not send your message.';} finally {button.disabled=false;}
+    });
+    document.getElementById('chat-form')?.addEventListener('submit', async event => {
+      event.preventDefault(); const form=event.currentTarget; const input=form.querySelector('input[name=body]'); const button=form.querySelector('button[type=submit]'); if(!input.value.trim()) return; button.disabled=true;
+      try { const response=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{Accept:'application/json'}}); if(!response.ok) throw new Error(); input.value=''; await loadRoomMessages(); } catch { alert('Your message could not be sent. Please try again.'); } finally {button.disabled=false;}
+    });
     const recordButton = document.getElementById('record-voice');
+    const recordingCounter = document.getElementById('recording-counter');
     let recorder = null;
     let chunks = [];
     let recordingStarted = 0;
+    let recordingTicker = null;
+    function updateRecordingCounter() { const seconds=Math.min(30,Math.floor((Date.now()-recordingStarted)/1000)); recordingCounter.textContent=`00:${String(seconds).padStart(2,'0')}`; }
     recordButton?.addEventListener('click', async () => {
       if (recorder?.state === 'recording') {
+        recordButton.setAttribute('aria-label', 'Start voice recording');
+        recordButton.classList.remove('recording-active');
         recorder.stop();
         return;
       }
@@ -170,6 +266,8 @@
         chunks = [];
         recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
         recorder.onstop = async () => {
+          window.clearInterval(recordingTicker);
+          updateRecordingCounter();
           stream.getTracks().forEach(track => track.stop());
           const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
           const reader = new FileReader();
@@ -184,25 +282,39 @@
         };
         recordingStarted = Date.now();
         recorder.start(250);
-        recordButton.textContent = 'Stop';
-        setTimeout(() => { if (recorder?.state === 'recording') recorder.stop(); }, 30000);
+        recordingCounter.textContent='00:00';
+        recordButton.setAttribute('aria-label', 'Stop voice recording');
+        recordButton.classList.add('recording-active');
+        recordingTicker=window.setInterval(updateRecordingCounter,250);
+        setTimeout(() => { if (recorder?.state === 'recording') { recordButton.setAttribute('aria-label','Start voice recording'); recordButton.classList.remove('recording-active'); recorder.stop(); } }, 30000);
       } catch (error) {
         alert('Microphone access is needed to record a voice note.');
       }
     });
+    document.getElementById('share-invite')?.addEventListener('click', async () => {
+      const input=document.getElementById('invite-url'); const feedback=document.getElementById('invite-feedback');
+      try { if(navigator.share) await navigator.share({title:'Join my Njuka table',text:'Play Njuka with me.',url:input.value}); else { await navigator.clipboard.writeText(input.value); feedback.textContent='Invite link copied.'; } }
+      catch(error) { if(error.name!=='AbortError') feedback.textContent='Could not share. Copy the link below.'; }
+    });
+    document.getElementById('copy-invite')?.addEventListener('click', async () => { const feedback=document.getElementById('invite-feedback'); try { await navigator.clipboard.writeText(document.getElementById('invite-url').value); feedback.textContent='Invite link copied.'; } catch { feedback.textContent='Select and copy the link above.'; } });
     const version = {{ game.version }};
-    setInterval(async () => {
+    const botThinking = {{ bot_thinking|yesno:"true,false" }};
+    async function pollTableState() {
       try {
         const response = await fetch("{% url 'state' %}");
-        if (!response.ok) return;
-        const data = await response.json();
-        if (data.version !== version) {
-          if (data.status === 'active' && data.turn === {{ seat.seat }}) {
-            window.njukaNotify?.('Njuka', 'It is your turn.');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.version !== version) {
+            if (data.status === 'active' && data.turn === {{ seat.seat }}) {
+              window.njukaNotify?.('Njuka', 'It is your turn.');
+            }
+            location.reload();
+            return;
           }
-          location.reload();
         }
       } catch (error) {}
-    }, 1500);
+      window.setTimeout(pollTableState, 1500);
+    }
+    window.setTimeout(pollTableState, botThinking ? 2000 : 1500);
   </script>
 {% endblock %}

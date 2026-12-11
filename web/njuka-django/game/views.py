@@ -1,8 +1,10 @@
+import secrets
+
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
-from game.models import Message, Seat
+from game.models import Announcement, Message, Seat, SupportMessage
 from game.rules import card_face, card_label, is_red, is_winning_hand, sort_hand
 from game.services import (
     GameError,
@@ -52,6 +54,7 @@ def _table_context(seat):
         "seat": seat,
         "your_hand": your_hand,
         "opponent_name": other.display_name if other else None,
+        "opponent_is_bot": bool(other and other.is_bot),
         "opponent_cards": len(other_hand),
         "you_must_answer": you_must_answer,
         "you_can_discard": you_can_discard,
@@ -110,13 +113,16 @@ def table(request):
     seat = _seat(request)
     if seat is None:
         return redirect("lobby")
-    if seat.game.status == "active":
-        settle_bot(seat.game_id)
-        seat.refresh_from_db()
-        seat.game.refresh_from_db()
     context = _table_context(seat)
+    context["invite_url"] = request.build_absolute_uri(f"/?join={seat.game.code}")
     context["error"] = request.session.pop("njuka_error", "")
     context["app_version"] = "1.1.3"
+    context["bot_thinking"] = bool(
+        seat.game.status == "active"
+        and seat.game.turn_seat is not None
+        and seat.game.turn_seat != seat.seat
+        and seat.game.seats.filter(seat=seat.game.turn_seat, is_bot=True).exists()
+    )
     return render(request, "game/table.html", context)
 
 
@@ -180,17 +186,32 @@ def start_group_view(request):
     return redirect("table")
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 def send_chat_view(request):
     seat = _seat(request)
     if seat is None:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": "Your table session ended."}, status=403)
         return redirect("lobby")
+    if request.method == "GET":
+        rows = seat.game.messages.select_related("seat").order_by("created_at")[:100]
+        return JsonResponse({"messages": [{
+            "name": row.seat.display_name,
+            "seat": row.seat.seat,
+            "kind": row.kind,
+            "body": row.body,
+            "audio_data": row.audio_data,
+            "duration_seconds": row.duration_seconds,
+            "created_at": row.created_at.strftime("%H:%M"),
+        } for row in rows]})
     kind = request.POST.get("kind", "text")
     if kind == "voice":
         audio_data = request.POST.get("audio_data", "")
         duration = request.POST.get("duration_seconds", "")
         if not audio_data.startswith("data:audio/") or len(audio_data) > 1_500_000:
             request.session["njuka_error"] = "That voice note could not be sent."
+            if request.headers.get("Accept") == "application/json":
+                return JsonResponse({"error": request.session["njuka_error"]}, status=400)
             return redirect("table")
         try:
             duration_seconds = min(30, max(1, int(duration)))
@@ -198,11 +219,50 @@ def send_chat_view(request):
             duration_seconds = 1
         Message.objects.create(game=seat.game, seat=seat, kind="voice", body="Voice note",
                                audio_data=audio_data, duration_seconds=duration_seconds)
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"sent": True}, status=201)
     else:
         body = (request.POST.get("body", "") or "").strip()[:1000]
         if body:
             Message.objects.create(game=seat.game, seat=seat, kind="text", body=body)
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"sent": True}, status=201)
     return redirect("table")
+
+
+def _support_token(request):
+    token = request.session.get("njuka_support_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        request.session["njuka_support_token"] = token
+    return token
+
+
+def support_chat_view(request):
+    token = _support_token(request)
+    if request.method == "GET":
+        rows = SupportMessage.objects.filter(session_token=token)
+        return JsonResponse({"messages": [{
+            "text": row.text,
+            "is_staff": row.is_staff,
+            "created_at": row.created_at.strftime("%H:%M"),
+        } for row in rows]})
+    if request.method != "POST":
+        return JsonResponse({"error": "Method not allowed."}, status=405)
+    text = request.POST.get("message", "").strip()
+    if not text or len(text) > 2000:
+        return JsonResponse({"error": "Write a message under 2000 characters."}, status=400)
+    SupportMessage.objects.create(session_token=token, text=text)
+    return JsonResponse({"sent": True}, status=201)
+
+
+def announcements_feed(request):
+    return JsonResponse({"announcements": [{
+        "id": item.pk,
+        "title": item.title,
+        "body": item.body,
+        "created_at": item.created_at.strftime("%b %-d, %Y"),
+    } for item in Announcement.objects.filter(is_published=True)[:20]]})
 
 
 def leave_view(request):

@@ -12,6 +12,8 @@ urlpatterns = [
     path("table/declare/", views.declare_view, name="declare"),
     path("table/start-group/", views.start_group_view, name="start_group"),
     path("table/chat/", views.send_chat_view, name="send_chat"),
+    path("support/chat/", views.support_chat_view, name="support_chat"),
+    path("support/announcements/", views.announcements_feed, name="announcements_feed"),
     path("table/redeal/", views.redeal_view, name="redeal"),
     path("table/leave/", views.leave_view, name="leave"),
 ]

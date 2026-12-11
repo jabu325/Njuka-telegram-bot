@@ -8,9 +8,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="{% static 'game/manifest.json' %}" />
-    <link rel="icon" href="{% static 'game/icon-192.png' %}" />
-    <link rel="apple-touch-icon" href="{% static 'game/icon-192.png' %}" />
-    <title>Njuka</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'game/njuka-favicon-32.png' %}" />
+    <link rel="icon" type="image/png" sizes="64x64" href="{% static 'game/njuka-favicon-64.png' %}" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'game/njuka-app-180.png' %}" />
+    <title>A GAME BY INVINCIBLE GAMERZ ZM</title>
     <style>
       :root {
         color-scheme: dark;
@@ -94,16 +95,61 @@
       .chat-list { max-height: 16rem; overflow-y: auto; display: grid; gap: .5rem; }
       .chat-row { padding: .6rem .75rem; border-radius: .75rem; background: var(--felt); }
       .chat-row.mine { background: var(--brass); color: var(--ink); }
+      .chat-message-header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; font-size:.75rem; }
+      .chat-message-header time { color:var(--muted); font-variant-numeric:tabular-nums; }
+      .chat-row.mine .chat-message-header time { color:rgba(26,22,18,.65); }
+      .chat-message-body { margin-top:.35rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+      .chat-row audio { display:block; max-width:100%; margin-top:.4rem; }
+      .game-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
+      .game-heading h1 { margin:.25rem 0; }
+      .action-row,.invite-actions { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; }
+      .action-button { min-height:44px; padding:.7rem 1rem; }
+      .invite-card { max-width:34rem; margin:1rem 0 2rem; padding:1rem; border:1px solid rgba(198,161,91,.4); border-radius:1rem; background:var(--felt); }
+      .invite-code { margin:.1rem 0 .75rem; color:var(--brass); font:2.5rem Georgia,serif; letter-spacing:.18em; }
+      .invite-card input { margin-top:.65rem; font-size:.85rem; }
+      .discard-stack { min-height:7.3rem; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.45rem; }
+      .thinking-spinner { display:none; width:1.2rem; height:1.2rem; border:3px solid rgba(198,161,91,.25); border-top-color:var(--brass); border-radius:50%; animation:spin .75s linear infinite; }
+      .discard-stack.is-thinking .thinking-spinner { display:block; }
+      @keyframes spin { to { transform:rotate(360deg); } }
+      .chat-float { width:auto; display:grid; justify-items:end; gap:.6rem; }
+      .chat-panel { width:min(22rem,calc(100vw - 2rem)); }
+      .chat-panel[hidden] { display:none; }
+      .chat-bubble,.support-bubble { position:fixed; z-index:40; bottom:1rem; border:1px solid rgba(198,161,91,.55); border-radius:999px; min-height:48px; padding:.7rem 1rem; box-shadow:0 .5rem 1.5rem #0007; font-weight:700; }
+      .chat-bubble { right:1rem; background:var(--felt); color:var(--cream); }
+      .support-bubble { left:1rem; background:var(--brass); color:var(--ink); }
+      .chat-bubble,.support-bubble { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; }
+      .chat-bubble[hidden] { display:none; }
+      .chat-bubble svg,.support-bubble svg { width:1.2rem; height:1.2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+      .chat-bubble svg path:last-child,.support-bubble svg path:last-child { stroke-width:3; }
+      .support-drawer { position:fixed; z-index:60; left:1rem; bottom:4.75rem; width:min(24rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); overflow:auto; padding:1rem; border:1px solid rgba(198,161,91,.5); border-radius:1.25rem; background:var(--deep); box-shadow:0 1rem 3rem #0009; }
+      .support-drawer[hidden] { display:none; }
+      .support-drawer header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+      .support-drawer header button { background:transparent; color:var(--cream); font-size:1.5rem; }
+      .support-drawer ol { padding:0; list-style:none; }
+      .support-drawer li { display:grid; gap:.3rem; margin:.4rem 0; padding:.65rem; border-radius:.8rem; background:var(--felt); overflow-wrap:anywhere; }
+      .support-drawer li small { color:var(--muted); }
+      .support-drawer textarea { width:100%; min-height:4.5rem; margin:.4rem 0; border-radius:.75rem; padding:.65rem; font:inherit; }
+      #chat-body[hidden] { display:none; }
+      #chat-list { max-height:14rem; overflow:auto; }
+      #chat-form input { flex:1; min-width:0; }
+      #chat-form button { min-height:44px; padding-inline:.65rem; }
+      #record-voice { min-width:3.25rem; }
+      #record-voice svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+      #record-voice.recording-active { color:#fff; border-color:#b63c4b; background:#8d2631; }
+      .recording-counter { min-width:2.7rem; color:var(--muted); font-size:.75rem; font-variant-numeric:tabular-nums; }
+      .support-bubble[data-new-updates="true"]::after { content:"•"; color:#fff2a8; font-size:1.7rem; line-height:.7; }
       .app-tools {
         position: fixed;
-        top: 1rem;
+        top: auto;
         right: 1rem;
-        z-index: 50;
+        bottom: 5rem;
+        z-index: 39;
         display: grid;
         justify-items: end;
         gap: .5rem;
         pointer-events: none;
       }
+      .app-tools[hidden] { display:none; }
       .app-tools button {
         min-height: 44px;
         font-size: .8125rem;
@@ -112,9 +158,15 @@
         pointer-events: auto;
       }
       @media (max-width: 480px) {
-        .app-tools { top: .75rem; right: .75rem; }
+        .app-tools { bottom: 4.4rem; right: .7rem; }
         .app-tools button { max-width: 9rem; padding-inline: .75rem; }
         main { padding-top: 5rem; }
+        .game-heading { align-items:flex-start; }
+        .invite-actions > * { flex:1 1 9rem; }
+        .chat-bubble,.support-bubble { bottom:.7rem; padding-inline:.8rem; }
+        .chat-bubble { right:.7rem; }
+        .support-bubble { left:.7rem; }
+        .support-drawer { left:.7rem; bottom:4.3rem; width:min(24rem,calc(100vw - 1.4rem)); }
       }
     </style>
   </head>
@@ -163,7 +215,7 @@
       });
       window.njukaNotify = (title, body) => {
         if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(title, { body, icon: '{% static "game/icon-192.png" %}', tag: 'njuka-table' });
+          new Notification(title, { body, icon: '{% static "game/njuka-app-192.png" %}', tag: 'njuka-table' });
         }
       };
     </script>

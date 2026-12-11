@@ -230,7 +230,8 @@ def join_lobby(code, name):
             seat = Seat.objects.create(game=game, seat=next_seat, display_name=name,
                                        secret=secrets.token_hex(24), hand=[])
             game.notice = f"Waiting for players. {name} joined seat {next_seat + 1}."
-            game.save(update_fields=["notice"])
+            game.version += 1
+            game.save(update_fields=["notice", "version"])
             return seat
         if game.seats.filter(seat=1).exists():
             raise GameError("That seat was just taken.")
@@ -281,9 +282,6 @@ def discard(secret, card):
             discarded_by=seat.seat,
             notice=f"{seat.display_name} threw {card_face(card)}. {other_name} may take it only to win, or draw.",
         )
-    settle_bot(game.id)
-
-
 def claim(secret):
     with transaction.atomic():
         seat = Seat.objects.select_for_update().filter(secret=secret, is_bot=False).first()

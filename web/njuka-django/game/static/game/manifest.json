@@ -1,13 +1,13 @@
 {
-  "name": "Njuka",
-  "short_name": "Njuka",
+  "name": "A GAME BY INVINCIBLE GAMERZ ZM",
+  "short_name": "A GAME BY INVINCIBLE GAMERZ ZM",
   "description": "Njuka cards and multiplayer tables",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0c241e",
   "theme_color": "#0c241e",
   "icons": [
-    { "src": "/static/game/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/static/game/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/static/game/njuka-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/game/njuka-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

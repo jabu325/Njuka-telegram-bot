@@ -44,3 +44,23 @@ class Message(models.Model):
     audio_data = models.TextField(blank=True, default="")
     duration_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SupportMessage(models.Model):
+    session_token = models.CharField(max_length=64, db_index=True)
+    is_staff = models.BooleanField(default=False)
+    text = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+
+class Announcement(models.Model):
+    title = models.CharField(max_length=160)
+    body = models.TextField(max_length=3000)
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
