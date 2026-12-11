@@ -180,8 +180,22 @@
     const chatBody = document.getElementById('chat-body');
     const chatPanel = document.getElementById('chat-panel');
     const appTools = () => document.querySelector('.app-tools');
-    chatToggle?.addEventListener('click', () => { chatPanel.hidden = !chatPanel.hidden; chatToggle.hidden = !chatPanel.hidden ? true : false; const tools=appTools(); if(tools) tools.hidden = !chatPanel.hidden; chatToggle.setAttribute('aria-expanded', String(!chatPanel.hidden)); if(!chatPanel.hidden) supportDrawer.hidden=true; });
-    document.getElementById('chat-close')?.addEventListener('click', () => { chatPanel.hidden = true; chatToggle.hidden=false; const tools=appTools(); if(tools) tools.hidden=false; chatToggle.setAttribute('aria-expanded', 'false'); });
+    const supportButton = document.getElementById('support-open');
+    chatToggle?.addEventListener('click', () => {
+      chatPanel.hidden = !chatPanel.hidden;
+      chatToggle.hidden = !chatPanel.hidden;
+      if (supportButton) supportButton.hidden = !chatPanel.hidden;
+      const tools=appTools(); if(tools) tools.hidden = !chatPanel.hidden;
+      chatToggle.setAttribute('aria-expanded', String(!chatPanel.hidden));
+      if(!chatPanel.hidden) supportDrawer.hidden=true;
+    });
+    document.getElementById('chat-close')?.addEventListener('click', () => {
+      chatPanel.hidden = true;
+      chatToggle.hidden=false;
+      if (supportButton) supportButton.hidden=false;
+      const tools=appTools(); if(tools) tools.hidden=false;
+      chatToggle.setAttribute('aria-expanded', 'false');
+    });
     const chatList = document.getElementById('chat-list');
     const playerSeat = {{ seat.seat }};
     function renderRoomMessages(rows) {
@@ -202,13 +216,22 @@
     }
     window.setInterval(() => { if(!chatPanel.hidden) loadRoomMessages(); }, 2500);
     const supportDrawer = document.getElementById('support-drawer');
-    document.getElementById('support-open')?.addEventListener('click', () => { supportDrawer.hidden = !supportDrawer.hidden; if (!supportDrawer.hidden) { chatPanel.hidden=true; chatToggle.hidden=false; const tools=appTools(); if(tools) tools.hidden=false; chatToggle.setAttribute('aria-expanded','false'); loadSupport(); } });
+    document.getElementById('support-open')?.addEventListener('click', () => {
+      supportDrawer.hidden = !supportDrawer.hidden;
+      if (!supportDrawer.hidden) {
+        chatPanel.hidden=true;
+        chatToggle.hidden=false;
+        const tools=appTools(); if(tools) tools.hidden=false;
+        chatToggle.setAttribute('aria-expanded','false');
+        loadSupport();
+      }
+    });
     document.getElementById('support-close')?.addEventListener('click', () => { supportDrawer.hidden = true; });
     const supportForm = document.getElementById('support-form');
     const supportMessages = document.getElementById('support-messages');
     const announcements = document.getElementById('announcement-list');
     const supportStatus = document.getElementById('support-status');
-    const supportButton = document.getElementById('support-open');
+    const supportButtonElement = document.getElementById('support-open');
     const seenAnnouncementKey = 'njuka-seen-announcement';
     let newestAnnouncement = Number(localStorage.getItem(seenAnnouncementKey) || 0);
     function addTextMessage(list, text, detail) { const item=document.createElement('li'); item.textContent=text; if(detail){const small=document.createElement('small');small.textContent=detail;item.append(small);} list.append(item); }
@@ -227,7 +250,7 @@
         else if (latestId > newestAnnouncement) {
           newestAnnouncement = latestId;
           if (supportDrawer.hidden) {
-            supportButton.dataset.newUpdates = 'true';
+            supportButtonElement.dataset.newUpdates = 'true';
             if ('Notification' in window && Notification.permission === 'granted') new Notification('Njuka update', { body: 'Open Support & updates to see the latest announcement.' });
           } else localStorage.setItem(seenAnnouncementKey, String(latestId));
         }

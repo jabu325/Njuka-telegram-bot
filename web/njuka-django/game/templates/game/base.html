@@ -118,7 +118,7 @@
       .chat-bubble { right:1rem; background:var(--felt); color:var(--cream); }
       .support-bubble { left:1rem; background:var(--brass); color:var(--ink); }
       .chat-bubble,.support-bubble { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; }
-      .chat-bubble[hidden] { display:none; }
+      .chat-bubble[hidden], .support-bubble[hidden] { display:none; }
       .chat-bubble svg,.support-bubble svg { width:1.2rem; height:1.2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
       .chat-bubble svg path:last-child,.support-bubble svg path:last-child { stroke-width:3; }
       .support-drawer { position:fixed; z-index:60; left:1rem; bottom:4.75rem; width:min(24rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); overflow:auto; padding:1rem; border:1px solid rgba(198,161,91,.5); border-radius:1.25rem; background:var(--deep); box-shadow:0 1rem 3rem #0009; }
