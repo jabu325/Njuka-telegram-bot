@@ -141,15 +141,27 @@ def state(request):
     game = seat.game
     bot_turn = game.status == "active" and game.seats.filter(seat=game.turn_seat, is_bot=True).exists()
     bot_thinking = bool(bot_turn and game.bot_move_at and game.bot_move_at > timezone.now())
+    turn_player = game.seats.filter(seat=game.turn_seat).first() if game.turn_seat is not None else None
+    your_turn = game.status == "active" and game.turn_seat == seat.seat
+    you_must_answer = your_turn and bool(game.active_card)
+    your_hand = list(seat.hand)
+    claim_wins = bool(you_must_answer and game.active_card and is_winning_hand(your_hand + [game.active_card]))
+    you_can_declare = game.status == "active" and is_winning_hand(your_hand)
     return JsonResponse({
         "ok": True,
         "version": game.version,
         "status": game.status,
         "turn": game.turn_seat,
+        "turn_name": turn_player.display_name if turn_player else "",
+        "your_turn": your_turn,
         "notice": game.notice,
         "active_card": game.active_card,
+        "active_face": card_face(game.active_card) if game.active_card else "",
         "deck_count": len(game.deck),
         "bot_thinking": bot_thinking,
+        "you_must_answer": you_must_answer,
+        "claim_wins": claim_wins,
+        "you_can_declare": you_can_declare,
     })
 
 

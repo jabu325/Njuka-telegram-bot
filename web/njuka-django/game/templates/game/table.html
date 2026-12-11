@@ -4,7 +4,7 @@
   <div class="game-heading">
     <div>
       <p class="muted">Njuka · {{ game.code }}</p>
-      <h1>
+      <h1 id="game-headline">
         {% if game.status == "waiting" %}Waiting
         {% elif game.status == "ended" %}Table closed
         {% elif game.status == "finished" %}
@@ -60,18 +60,21 @@
       <div class="row" style="justify-content:space-around;margin-top:1.5rem">
         <div>
           <div class="muted">Deck</div>
-          <div class="card" style="background:var(--deep);color:var(--brass);align-items:center;justify-content:center">{{ game.deck|length }}</div>
+          <div id="deck-count" class="card" style="background:var(--deep);color:var(--brass);align-items:center;justify-content:center">{{ game.deck|length }}</div>
         </div>
         <div>
           <div class="muted">Discard</div>
           {% if game.active_card %}
-            <div class="card {% if game.active_card|red %}red{% endif %}">
-              <span>{{ game.active_card|slice:":-1" }}</span>
-              <span class="suit">{{ game.active_card|face|slice:"-1:" }}</span>
-              <span class="flip">{{ game.active_card|slice:":-1" }}</span>
+            <div id="discard-zone" class="discard-stack{% if bot_thinking %} is-thinking{% endif %}" role="status" aria-live="polite" aria-label="{% if bot_thinking %}Grok is thinking{% else %}Discard pile{% endif %}">
+              <span class="thinking-spinner" aria-hidden="true"></span>
+              <div class="card {% if game.active_card|red %}red{% endif %}">
+                <span>{{ game.active_card|slice:":-1" }}</span>
+                <span class="suit">{{ game.active_card|face|slice:"-1:" }}</span>
+                <span class="flip">{{ game.active_card|slice:":-1" }}</span>
+              </div>
             </div>
           {% else %}
-          <div class="discard-stack{% if bot_thinking %} is-thinking{% endif %}" role="status" aria-live="polite" aria-label="{% if bot_thinking %}Grok is thinking{% else %}Discard pile{% endif %}">
+          <div id="discard-zone" class="discard-stack{% if bot_thinking %} is-thinking{% endif %}" role="status" aria-live="polite" aria-label="{% if bot_thinking %}Grok is thinking{% else %}Discard pile{% endif %}">
             <span class="thinking-spinner" aria-hidden="true"></span>
             <div class="card discard-empty" id="discard-pile" style="background:transparent;color:var(--muted);border:1px dashed rgba(198,161,91,.4);align-items:center;justify-content:center"><span>Empty</span></div>
           </div>
@@ -116,16 +119,12 @@
           {% endfor %}
         </div>
       {% endif %}
-      <p>{% if error %}<span class="error">{{ error }}</span>{% else %}{{ game.notice }}{% endif %}</p>
-      <div class="action-row">
-        {% if you_must_answer %}
-          <form method="post" action="{% url 'draw' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Draw from deck</button></form>
-        {% endif %}
-        {% if claim_wins %}
-          <form method="post" action="{% url 'claim' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Take {{ active_face }} and win</button></form>
-        {% endif %}
-        {% if you_can_declare %}
-          <form method="post" action="{% url 'declare' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">Declare win</button></form>
+      <p id="table-notice">{% if error %}<span class="error">{{ error }}</span>{% else %}{{ game.notice }}{% endif %}</p>
+      <div class="action-row" id="game-actions">
+        {% if game.status == "active" %}
+          <form method="post" action="{% url 'draw' %}" class="action-form" id="draw-action" {% if not you_must_answer %}hidden{% endif %}>{% csrf_token %}<button class="action-button" type="submit">Draw from deck</button></form>
+          <form method="post" action="{% url 'claim' %}" class="action-form" id="claim-action" {% if not claim_wins %}hidden{% endif %}>{% csrf_token %}<button class="action-button" id="claim-button" type="submit">Take {{ active_face }} and win</button></form>
+          <form method="post" action="{% url 'declare' %}" class="action-form" id="declare-action" {% if not you_can_declare %}hidden{% endif %}>{% csrf_token %}<button class="action-button" type="submit">Declare win</button></form>
         {% endif %}
         {% if game.status == "finished" %}
           <form method="post" action="{% url 'redeal' %}" class="action-form">{% csrf_token %}<button class="action-button" type="submit">New deal</button></form>
@@ -320,7 +319,7 @@
       catch(error) { if(error.name!=='AbortError') feedback.textContent='Could not share. Copy the link below.'; }
     });
     document.getElementById('copy-invite')?.addEventListener('click', async () => { const feedback=document.getElementById('invite-feedback'); try { await navigator.clipboard.writeText(document.getElementById('invite-url').value); feedback.textContent='Invite link copied.'; } catch { feedback.textContent='Select and copy the link above.'; } });
-    const version = {{ game.version }};
+    let version = {{ game.version }};
     const botThinking = {{ bot_thinking|yesno:"true,false" }};
     async function pollTableState() {
       try {
@@ -331,8 +330,33 @@
             if (data.status === 'active' && data.turn === {{ seat.seat }}) {
               window.njukaNotify?.('Njuka', 'It is your turn.');
             }
-            location.reload();
-            return;
+            if (data.status !== 'active') {
+              location.reload();
+              return;
+            }
+            const deckCount=document.getElementById('deck-count');
+            if(deckCount) deckCount.textContent=String(data.deck_count ?? deckCount.textContent);
+            const notice=document.getElementById('table-notice');
+            if(notice) notice.textContent=data.notice || '';
+            const headline=document.getElementById('game-headline');
+            if(headline) headline.textContent=data.your_turn?'Your turn':`${data.turn_name || 'Opponent'}'s turn`;
+            const drawAction=document.getElementById('draw-action');
+            if(drawAction) drawAction.hidden=!data.you_must_answer;
+            const claimAction=document.getElementById('claim-action');
+            if(claimAction) claimAction.hidden=!data.claim_wins;
+            const claimButton=document.getElementById('claim-button');
+            if(claimButton && data.active_face) claimButton.textContent=`Take ${data.active_face} and win`;
+            const declareAction=document.getElementById('declare-action');
+            if(declareAction) declareAction.hidden=!data.you_can_declare;
+            const zone=document.getElementById('discard-zone');
+            if(zone && data.active_card) {
+              const card=String(data.active_card); const rank=card.slice(0,-1); const suit=card.slice(-1);
+              const suitText={S:'♠',H:'♥',D:'♦',C:'♣'}[suit]||suit; const red=suit==='H'||suit==='D';
+              zone.className=`card${red?' red':''}`; zone.removeAttribute('role'); zone.removeAttribute('aria-label'); zone.innerHTML=`<span>${rank}</span><span class="suit">${suitText}</span><span class="flip">${rank}</span>`;
+            } else if(zone && !data.active_card) {
+              zone.className=`discard-stack${data.bot_thinking?' is-thinking':''}`; zone.setAttribute('role','status'); zone.setAttribute('aria-live','polite'); zone.setAttribute('aria-label',data.bot_thinking?'Grok is thinking':'Discard pile'); zone.innerHTML=`<span class="thinking-spinner" aria-hidden="true"></span><div class="card discard-empty" style="background:transparent;color:var(--muted);border:1px dashed rgba(198,161,91,.4);align-items:center;justify-content:center"><span>Empty</span></div>`;
+            }
+            version = data.version;
           }
         }
       } catch (error) {}
